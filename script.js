@@ -6,7 +6,7 @@
      Để trống / giữ nguyên chữ DÁN... thì web vẫn chạy bình thường, chỉ đếm lượt
      truy cập ngay trong trình duyệt này.
    ============================================================================ */
-const APPS_SCRIPT_URL = 'DÁN_ĐƯỜNG_LINK_SCRIPT_VÀO_ĐÂY';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZ9Qr950glFRju47o5NoXI54WnmNVsIZAAp1QzKDYDG0P8a2sfQsGnkv6FHjpyxUJQ/exec';
 
 /* ----------------------------------------------------------------------------
    ➕ MUỐN THÊM MÓN ĂN MỚI?  Tìm danh sách DISHES bên dưới, copy 1 khối { ... },
