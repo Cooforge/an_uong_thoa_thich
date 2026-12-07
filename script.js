@@ -6,7 +6,7 @@
      Để trống / giữ nguyên chữ DÁN... thì web vẫn chạy bình thường, chỉ đếm lượt
      truy cập ngay trong trình duyệt này.
    ============================================================================ */
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI9_GLlwC_W-F3B0ovyAL4acsb19cAE9X8FM2rEqPkwLZ00g4Fl5SD/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZ9Qr950glFRju47o5NoXI54WnmNVsIZAAp1QzKDYDG0P8a2sfQsGnkv6FHjpyxUJQ/exec';
 
 /* ----------------------------------------------------------------------------
    ➕ MUỐN THÊM MÓN ĂN MỚI?  Tìm danh sách DISHES bên dưới, copy 1 khối { ... },
@@ -1065,26 +1065,47 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         setTimeout(function () { if (!done) { end(); reject(new Error('timeout')); } }, 12000);
       });
     }
-    return viaFetch().catch(viaJsonp);
+    /* Gửi song song để nhanh nhất: fetch chạy ngay; nếu fetch lỗi hoặc quá 3,5 giây chưa có
+       kết quả thì gửi thêm 1 yêu cầu JSONP — cái nào về trước thì dùng cái đó.
+       (Máy chủ chỉ tính 1 lượt cho mỗi trình duyệt nên gửi 2 lần cũng không bị đếm trùng.) */
+    return new Promise(function (resolve, reject) {
+      var settled = false, jStarted = false, failed = 0, hedge = 0;
+      function win(d) { if (settled) return; settled = true; clearTimeout(hedge); resolve(d); }
+      function startJ() {
+        if (jStarted || settled) return;
+        jStarted = true;
+        viaJsonp().then(win, lose);
+      }
+      function lose() {
+        failed++;
+        if (!jStarted) { startJ(); return; }
+        if (failed >= 2 && !settled) { settled = true; clearTimeout(hedge); reject(new Error('fail')); }
+      }
+      hedge = setTimeout(startJ, 3500);
+      viaFetch().then(win, lose);
+    });
   }
 
-  var visitShown = -1;
+  /* Hiện số ngay lập tức bằng số đã nhớ lần trước; số mới từ Google Sheets về là đổi liền (đếm nhanh 0,35 giây). */
+  var visitFailed = false;
+  function visitKnown() { return S.visit.done || S.visit.total > 0; }
+  function visitText() { return visitKnown() ? String(Math.max(S.visit.total, 1)) : (visitFailed ? '–' : '…'); }
   function renderVisit() {
     var numEl = $('#visit-num');
     var noteEl = $('#visit-note');
     if (noteEl) noteEl.textContent = scriptUrlOk(APPS_SCRIPT_URL) ? '(mỗi trình duyệt tính 1 lần)' : '(trên trình duyệt này)';
     if (!numEl) return;
-    var target = Math.max(S.visit.total, S.visit.done ? 1 : 0);
-    var from = visitShown < 0 ? 0 : visitShown;
-    visitShown = target;
-    if (reduceMotion || from === target) { numEl.textContent = String(target); return; }
-    var t0 = performance.now(), dur = 900;
+    if (!visitKnown()) { numEl.textContent = visitText(); return; }
+    var target = Math.max(S.visit.total, 1);
+    var from = parseInt(numEl.textContent, 10);
+    if (isNaN(from) || reduceMotion || from === target || Math.abs(target - from) > 5000) { numEl.textContent = String(target); return; }
+    var t0 = performance.now(), dur = 350;
     (function step(t) {
       var k = clamp((t - t0) / dur, 0, 1);
       var e = 1 - Math.pow(1 - k, 3);
       var el = $('#visit-num');
       if (!el) return;
-      el.textContent = String(Math.round(from + (target - from) * e));
+      el.textContent = String(k >= 1 ? target : Math.round(from + (target - from) * e));
       if (k < 1) requestAnimationFrame(step);
     })(t0);
   }
@@ -1111,9 +1132,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       if (data && data.ok && typeof data.total === 'number') {
         if (first) S.visit.done = true;
         S.visit.total = data.total;
-        save();
-      }
-    }).catch(function () { /* mất mạng: giữ số cũ */ }).then(function () {
+        visitFailed = false;
+        saveNow();
+      } else { visitFailed = true; }
+    }).catch(function () { visitFailed = true; /* mất mạng: giữ số cũ */ }).then(function () {
       visitBusy = false;
       renderVisit();
     });
@@ -1238,7 +1260,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<h1 class="hero-title"><span class="nw"><span class="emo">🍔</span> <span class="grad">Ăn Uống Thỏa Thích</span> <span class="sep">|</span></span> <span class="nw grad2">Dopamine Sites</span></h1>' +
       '<p class="lead"><b>Ăn Uống Thỏa Thích</b> là một website đặt đồ ăn giả lập (<i>Fake Food Ordering Website</i>), được xây dựng theo phong cách <b>Dopamine Sites</b> – nơi hội tụ của màu sắc rực rỡ, giao diện sáng tạo, hiệu ứng bắt mắt và trải nghiệm tương tác đầy thú vị.</p>' +
       '<p class="lead">Website tái hiện một nền tảng đặt món ăn trực tuyến với thế giới ẩm thực phong phú. Người dùng có thể tự do khám phá thực đơn, lựa chọn món yêu thích, thêm vào giỏ hàng, đặt món và trải nghiệm quy trình thanh toán mô phỏng.</p>' +
-      '<div class="visit" id="visit">' + ic('eye') + '<span>Lượt truy cập:</span><span class="num" id="visit-num">' + Math.max(S.visit.total, S.visit.done ? 1 : 0) + '</span><small id="visit-note"></small></div>' +
+      '<div class="visit" id="visit">' + ic('eye') + '<span>Lượt truy cập:</span><span class="num" id="visit-num">' + visitText() + '</span><small id="visit-note"></small></div>' +
       '</header>' +
       '<div class="topbar"><label class="search">' + ic('search') +
       '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
@@ -1998,7 +2020,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     appEl.innerHTML = html;
     ui.still = false;
     syncBadges(false);
-    if (r.name === 'home') { visitShown = -1; renderVisit(); }
+    if (r.name === 'home') renderVisit();
     if (r.name === 'orders') ui.ordSig = ordersSig();
     if (r.name === 'track') startTrack(findOrder(r.arg));
   }
@@ -2262,6 +2284,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   function boot() {
+    syncVisitThrottled(true);   // gửi yêu cầu đếm lượt truy cập NGAY, chạy song song với việc vẽ trang
     applyTheme(); applyFont(); applySize();
     buildBg();
     navStack = [location.hash || '#/']; ui.nav = 'init';
@@ -2294,17 +2317,16 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       if (e.key === KEY && e.newValue) { try { S = normalizeState(JSON.parse(e.newValue)); syncBadges(false); } catch (x) { /* bỏ qua */ } }
     });
     setInterval(tick, 1000);
-    setInterval(function () { if (!document.hidden) syncVisitThrottled(false); }, 60000);
+    setInterval(function () { if (!document.hidden && parseRoute().name === 'home') syncVisitThrottled(false); }, 30000);
 
     var started = false;
     function start() {
       if (started) return; started = true;
       render();
-      syncVisitThrottled(true);
       registerSW();
       cacheImagesOnline();
     }
-    Promise.race([warmImages(), sleep(900)]).then(start, start);
+    Promise.race([warmImages(), sleep(250)]).then(start, start);
   }
 
   boot();
