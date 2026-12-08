@@ -6,7 +6,7 @@
      Để trống / giữ nguyên chữ DÁN... thì web vẫn chạy bình thường, chỉ đếm lượt
      truy cập ngay trong trình duyệt này.
    ============================================================================ */
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI9_GLlwC_W-F3B0ovyAL4acsb19cAE9X8FM2rEqPkwLZ00g4Fl5SD/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZ9Qr950glFRju47o5NoXI54WnmNVsIZAAp1QzKDYDG0P8a2sfQsGnkv6FHjpyxUJQ/exec';
 
 /* ----------------------------------------------------------------------------
    ➕ MUỐN THÊM MÓN ĂN MỚI?  Tìm danh sách DISHES bên dưới, copy 1 khối { ... },
@@ -1102,8 +1102,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function visitText() { return visitKnown() ? String(Math.max(S.visit.total, 1)) : (visitFailed ? '–' : '…'); }
   function renderVisit() {
     var numEl = $('#visit-num');
-    var noteEl = $('#visit-note');
-    if (noteEl) noteEl.textContent = scriptUrlOk(APPS_SCRIPT_URL) ? '(mỗi trình duyệt tính 1 lần)' : '(trên trình duyệt này)';
     if (!numEl) return;
     if (!visitKnown()) { numEl.textContent = visitText(); return; }
     var target = Math.max(S.visit.total, 1);
@@ -1272,7 +1270,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<h1 class="hero-title"><span class="t1">Ăn Uống Thỏa Thích</span> <span class="t2"><span class="sep">|</span><span>Dopamine Sites</span></span></h1>' +
       '<p class="lead"><b>Ăn Uống Thỏa Thích</b> là một website đặt đồ ăn giả lập (<i>Fake Food Ordering Website</i>), được xây dựng theo phong cách <b>Dopamine Sites</b> – nơi hội tụ của màu sắc rực rỡ, giao diện sáng tạo, hiệu ứng bắt mắt và trải nghiệm tương tác đầy thú vị.</p>' +
       '<p class="lead">Website tái hiện một nền tảng đặt món ăn trực tuyến với thế giới ẩm thực phong phú. Người dùng có thể tự do khám phá thực đơn, lựa chọn món yêu thích, thêm vào giỏ hàng, đặt món và trải nghiệm quy trình thanh toán mô phỏng.</p>' +
-      '<div class="visit" id="visit">' + ic('eye') + '<span>Lượt truy cập:</span><span class="num" id="visit-num">' + visitText() + '</span><small id="visit-note"></small></div>' +
+      '<div class="visit" id="visit">' + ic('eye') + '<span>Lượt truy cập:</span><span class="num" id="visit-num">' + visitText() + '</span></div>' +
       '</div>' +
       '</header>' +
       '<div class="topbar"><label class="search">' + ic('search') +

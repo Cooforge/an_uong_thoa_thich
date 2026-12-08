@@ -324,8 +324,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .visit svg { width: 1.15rem; height: 1.15rem; color: var(--green); flex: none; }
 .visit .num { color: var(--ink); font-size: 1.25em; font-variant-numeric: tabular-nums; line-height: 1; }
-.visit small { color: var(--muted); font-weight: 600; white-space: nowrap; }
-@media (max-width: 26rem) { .visit { border-radius: 1.1rem; } .visit small { flex-basis: 100%; white-space: normal; } }
 
 /* thanh tìm kiếm + giỏ hàng (dính trên cùng) */
 .topbar {
