@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="system">
+<html lang="vi" data-theme="system" data-font="system">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -28,18 +28,16 @@
         var sc = steps[s.size];
         if (typeof sc === 'number') root.style.setProperty('--scale', sc);
         if (typeof s.fontCss === 'string' && s.fontCss.length < 300) root.style.setProperty('--font', s.fontCss);
+        if (typeof s.font === 'string' && /^[a-z]{2,20}$/.test(s.font)) root.setAttribute('data-font', s.font);
         var dark = root.getAttribute('data-theme') === 'dark' ||
           (root.getAttribute('data-theme') !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
         var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.setAttribute('content', dark ? '#08080d' : '#ffffff');
+        if (m) m.setAttribute('content', dark ? '#000000' : '#ffffff');
       } catch (e) { /* bỏ qua */ }
     })();
   </script>
 </head>
 <body>
-  <!-- Nền emoji bay (trang trí) -->
-  <div class="bg-emojis" id="bg-emojis" aria-hidden="true"></div>
-
   <!-- Nội dung chính — script.js vẽ toàn bộ trang vào đây -->
   <main id="app" class="app" aria-live="polite">
     <div class="crash">

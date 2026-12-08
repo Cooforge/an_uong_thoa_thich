@@ -6,7 +6,7 @@
      Để trống / giữ nguyên chữ DÁN... thì web vẫn chạy bình thường, chỉ đếm lượt
      truy cập ngay trong trình duyệt này.
    ============================================================================ */
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI9_GLlwC_W-F3B0ovyAL4acsb19cAE9X8FM2rEqPkwLZ00g4Fl5SD/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZ9Qr950glFRju47o5NoXI54WnmNVsIZAAp1QzKDYDG0P8a2sfQsGnkv6FHjpyxUJQ/exec';
 
 /* ----------------------------------------------------------------------------
    ➕ MUỐN THÊM MÓN ĂN MỚI?  Tìm danh sách DISHES bên dưới, copy 1 khối { ... },
@@ -275,7 +275,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     { id: 'zalopay',   name: 'ZaloPay',                  sub: 'Thanh toán 1 chạm (mô phỏng)',  c: '#0068ff', t: 'Zp' },
     { id: 'vnpay',     name: 'VNPAY-QR',                 sub: 'Quét mã bằng app ngân hàng',    c: '#005baa', t: 'VN' },
     { id: 'shopeepay', name: 'ShopeePay',                sub: 'Ví điện tử (mô phỏng)',         c: '#ee4d2d', t: 'Sp' },
-    { id: 'atm',       name: 'Thẻ ATM nội địa',          sub: 'Mô phỏng — không nhập số thẻ',  c: '#7a4dff', ic: 'card' },
+    { id: 'atm',       name: 'Thẻ ATM nội địa',          sub: 'Mô phỏng — không nhập số thẻ',  c: '#7c5cff', ic: 'card' },
     { id: 'visa',      name: 'Thẻ Visa / Mastercard',    sub: 'Mô phỏng — không nhập số thẻ',  c: '#1a1f71', ic: 'card' },
     { id: 'bank',      name: 'Chuyển khoản ngân hàng',   sub: 'Mô phỏng — không chuyển tiền thật', c: '#00a0e9', ic: 'bank' }
   ];
@@ -394,20 +394,27 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function dishArt(d) {
     if (artCache[d.id]) return artCache[d.id];
     var h = typeof d.hue === 'number' ? d.hue : hashStr(d.id) % 360;
-    var h2 = (h + 42) % 360;
+    var h2 = (h + 38) % 360;
+    var em = d.emoji || '🍽️';
     var svg =
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">' +
-      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="hsl(' + h + ' 95% 62%)"/><stop offset="1" stop-color="hsl(' + h2 + ' 92% 54%)"/></linearGradient>' +
-      '<radialGradient id="r" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".97"/><stop offset="1" stop-color="#fff" stop-opacity=".8"/></radialGradient></defs>' +
-      '<rect width="800" height="600" fill="url(#g)"/>' +
-      '<circle cx="120" cy="110" r="90" fill="#fff" opacity=".14"/><circle cx="700" cy="500" r="130" fill="#fff" opacity=".14"/>' +
-      '<circle cx="705" cy="95" r="48" fill="#fff" opacity=".2"/><circle cx="90" cy="520" r="34" fill="#fff" opacity=".2"/>' +
-      '<circle cx="400" cy="325" r="215" fill="url(#r)"/><circle cx="400" cy="325" r="215" fill="none" stroke="#fff" stroke-width="10" opacity=".75"/>' +
-      '<circle cx="400" cy="325" r="178" fill="none" stroke="hsl(' + h + ' 90% 60%)" stroke-width="4" stroke-dasharray="3 14" stroke-linecap="round" opacity=".6"/>' +
-      '<text x="400" y="402" font-size="230" text-anchor="middle" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">' + (d.emoji || '🍽️') + '</text>' +
-      '<g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".85">' +
-      '<path d="M335 118c-18 22 18 38 0 62"/><path d="M400 96c-18 22 18 38 0 62"/><path d="M465 118c-18 22 18 38 0 62"/></g>' +
+      '<defs>' +
+      '<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + h + ' 96% 60%)"/><stop offset="1" stop-color="hsl(' + h2 + ' 90% 46%)"/></linearGradient>' +
+      '<radialGradient id="p" cx=".42" cy=".36" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#fff"/><stop offset="1" stop-color="#e9e7e4"/></radialGradient>' +
+      '<pattern id="s" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="13" height="26" fill="#fff" opacity=".07"/></pattern>' +
+      '<filter id="b" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>' +
+      '</defs>' +
+      '<rect width="800" height="600" fill="url(#g)"/><rect width="800" height="600" fill="url(#s)"/>' +
+      '<circle cx="90" cy="90" r="150" fill="#fff" opacity=".12"/><circle cx="730" cy="560" r="190" fill="#000" opacity=".1"/>' +
+      '<ellipse cx="400" cy="498" rx="262" ry="46" fill="#000" opacity=".3" filter="url(#b)"/>' +
+      '<circle cx="400" cy="316" r="226" fill="url(#p)"/>' +
+      '<circle cx="400" cy="316" r="226" fill="none" stroke="hsl(' + h + ' 70% 40%)" stroke-opacity=".16" stroke-width="3"/>' +
+      '<circle cx="400" cy="316" r="176" fill="none" stroke="hsl(' + h + ' 85% 55%)" stroke-opacity=".5" stroke-width="5" stroke-dasharray="2 15" stroke-linecap="round"/>' +
+      '<circle cx="400" cy="316" r="146" fill="hsl(' + h + ' 90% 96%)"/>' +
+      '<text x="400" y="392" font-size="212" text-anchor="middle" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">' + em + '</text>' +
+      '<g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="9" opacity=".8">' +
+      '<path d="M338 74c-17 21 17 36 0 58"/><path d="M400 56c-17 21 17 36 0 58"/><path d="M462 74c-17 21 17 36 0 58"/></g>' +
+      '<g fill="#fff" opacity=".9"><path d="M96 330l9 24 24 9-24 9-9 24-9-24-24-9 24-9z"/><path d="M702 150l7 18 18 7-18 7-7 18-7-18-18-7 18-7z"/><path d="M660 430l5 12 12 5-12 5-5 12-5-12-12-5 12-5z"/></g>' +
       '</svg>';
     artCache[d.id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     return artCache[d.id];
@@ -899,9 +906,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     root.setAttribute('data-theme', S.settings.theme);
     var dark = S.settings.theme === 'dark' || (S.settings.theme === 'system' && darkMQ && darkMQ.matches);
     var m = $('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', dark ? '#08080d' : '#ffffff');
+    if (m) m.setAttribute('content', dark ? '#000000' : '#ffffff');
   }
-  function applyFont() { root.style.setProperty('--font', S.settings.fontCss); }
+  function applyFont() {
+    root.style.setProperty('--font', S.settings.fontCss);
+    root.setAttribute('data-font', /^[a-z]{2,20}$/.test(S.settings.font) ? S.settings.font : 'system');
+  }
   function applySize() { root.style.setProperty('--scale', SIZES[S.settings.size]); }
   if (darkMQ) {
     var onMQ = function () { if (S.settings.theme === 'system') applyTheme(); };
@@ -979,7 +989,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var w = cv.width = Math.floor(window.innerWidth * dpr);
     var h = cv.height = Math.floor(window.innerHeight * dpr);
-    var cols = ['#f0137a', '#ff8a00', '#ffd60a', '#00c569', '#00b7ff', '#7a4dff'];
+    var cols = ['#ff3b2f', '#ff8a1f', '#ffe047', '#19b86b', '#35b4ff', '#7c5cff'];
     var parts = [];
     for (var i = 0; i < 150; i++) {
       parts.push({
@@ -1229,10 +1239,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     });
   }
   function dishCard(d, i) {
-    return '<article class="dish" style="--i:' + Math.min(i, 14) + '">' +
-      '<button type="button" class="thumb" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + '</button>' +
-      '<div class="dish-body"><button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' +
-      '<div class="dish-meta">' + rateHtml(d.rating) + '<span class="price">' + money(d.price) + '</span></div></div></article>';
+    return '<article class="dish">' +
+      '<button type="button" class="thumb" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + rateHtml(d.rating) + '</button>' +
+      '<div class="dish-body"><span class="price">' + money(d.price) + '</span>' +
+      '<button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button></div></article>';
   }
   function gridInner(list) {
     if (!list.length) return '<div class="no-result" style="grid-column:1/-1"><span class="big">🔍</span>Không tìm thấy món nào phù hợp.</div>';
@@ -1255,12 +1265,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var list = sortedDishes(filterDishes(DISHES, ui.q));
     var rec = S.recent.slice(0, 4);
     var cnt = function (c) { return DISHES.filter(function (d) { return d.cat === c; }).length; };
-    return '<section class="page" id="home">' +
+    return '<section class="page' + (ui.still ? ' still' : '') + '" id="home">' +
       '<header class="hero">' +
-      '<h1 class="hero-title"><span class="nw"><span class="emo">🍔</span> <span class="grad">Ăn Uống Thỏa Thích</span> <span class="sep">|</span></span> <span class="nw grad2">Dopamine Sites</span></h1>' +
+      '<div class="stickers" aria-hidden="true"><span class="stk s1">🍔</span><span class="stk s2">🍜</span><span class="stk s3">🍚</span><span class="stk s4">🌶️</span></div>' +
+      '<div class="hero-text">' +
+      '<h1 class="hero-title"><span class="t1">Ăn Uống Thỏa Thích</span> <span class="t2"><span class="sep">|</span><span>Dopamine Sites</span></span></h1>' +
       '<p class="lead"><b>Ăn Uống Thỏa Thích</b> là một website đặt đồ ăn giả lập (<i>Fake Food Ordering Website</i>), được xây dựng theo phong cách <b>Dopamine Sites</b> – nơi hội tụ của màu sắc rực rỡ, giao diện sáng tạo, hiệu ứng bắt mắt và trải nghiệm tương tác đầy thú vị.</p>' +
       '<p class="lead">Website tái hiện một nền tảng đặt món ăn trực tuyến với thế giới ẩm thực phong phú. Người dùng có thể tự do khám phá thực đơn, lựa chọn món yêu thích, thêm vào giỏ hàng, đặt món và trải nghiệm quy trình thanh toán mô phỏng.</p>' +
       '<div class="visit" id="visit">' + ic('eye') + '<span>Lượt truy cập:</span><span class="num" id="visit-num">' + visitText() + '</span><small id="visit-note"></small></div>' +
+      '</div>' +
       '</header>' +
       '<div class="topbar"><label class="search">' + ic('search') +
       '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
@@ -1270,9 +1283,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       collapse('settings', themePanel()) + collapse('font', fontPanel()) + collapse('sort', sortPanel()) + collapse('share', sharePanel()) +
       '<div class="quick">' +
       '<button type="button" class="tile tile-1" data-act="go" data-go="#/orders"><span class="emo">🧾</span><span class="lbl">Đơn hàng</span><span class="cnt" id="orders-cnt">' + S.orders.length + ' đơn</span></button>' +
-      '<button type="button" class="tile tile-2" data-act="go" data-go="#/cat/noodle"><span class="emo">🍜</span><span class="lbl">Bún/Mì/Phở</span><span class="cnt">' + cnt('noodle') + ' món</span></button>' +
+      '<button type="button" class="tile tile-2" data-act="go" data-go="#/cat/noodle"><span class="emo">🍜</span><span class="lbl">Bún/<wbr>Mì/<wbr>Phở</span><span class="cnt">' + cnt('noodle') + ' món</span></button>' +
       '<button type="button" class="tile tile-3" data-act="go" data-go="#/cat/rice"><span class="emo">🍚</span><span class="lbl">Cơm</span><span class="cnt">' + cnt('rice') + ' món</span></button></div>' +
-      '<section class="sec"><div class="sec-head"><h2 class="sec-title"><span class="hl">Xem gần đây</span></h2>' +
+      '<section class="sec"><div class="sec-head"><h2 class="sec-title">Xem gần đây</h2>' +
       '<button type="button" class="link-more" data-act="go" data-go="#/recent"><span>Xem thêm</span>' + ic('chevR') + '</button></div>' +
       (rec.length ? '<div class="recent-list">' + rec.map(function (r) { return recentCard(r, false); }).join('') + '</div>'
         : emptyBlock('👀', 'Bạn chưa xem món nào. Hãy bấm vào một món bên dưới nhé!')) + '</section>' +
@@ -1280,7 +1293,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="grid" id="dish-grid">' + gridInner(list) + '</div></section></section>';
   }
   function listTitle(n) {
-    return ui.q.trim() ? 'Kết quả cho “' + esc(ui.q.trim()) + '” <span class="count-pill">' + n + '</span>' : '<span class="hl">Món ăn Việt Nam</span>';
+    return ui.q.trim() ? 'Kết quả cho “' + esc(ui.q.trim()) + '” <span class="count-pill">' + n + '</span>' : 'Món ăn Việt Nam';
   }
   function updateHomeList() {
     var list = sortedDishes(filterDishes(DISHES, ui.q));
@@ -1348,9 +1361,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       optGroup('🌶️ Gia vị:', 'spice', d.spices, det.spices) + optGroup('🥬 Ăn kèm:', 'side', d.sides, det.sides) +
       '<div class="qty-row"><span class="lbl">Số lượng</span><div class="qty"><button type="button" data-act="qty" data-v="-1" aria-label="Giảm số lượng"' + (det.qty <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button>' +
       '<output id="d-qty" aria-live="polite">' + det.qty + '</output><button type="button" data-act="qty" data-v="1" aria-label="Tăng số lượng">' + ic('plus') + '</button></div></div>' +
-      '<div class="total-line"><span>Tạm tính</span><span class="v" id="d-total">' + money(detailUnit() * det.qty) + '</span></div>' +
+      '<div class="buybar"><div class="total-line"><span>Tạm tính</span><span class="v" id="d-total">' + money(detailUnit() * det.qty) + '</span></div>' +
       '<div class="actions"><button type="button" class="btn btn-big btn-pink" data-act="add">' + ic('plus') + '<span>Thêm vào Giỏ hàng</span></button>' +
-      '<button type="button" class="btn btn-big btn-yellow" data-act="buy"><span>Mua ngay</span></button></div></div></div></section>';
+      '<button type="button" class="btn btn-big btn-yellow" data-act="buy"><span>Mua ngay</span></button></div></div></div></div></section>';
   }
   function updateDetail() {
     var det = ui.detail; if (!det) return;
@@ -1425,7 +1438,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<aside class="box sum-box"><h2>' + ic('receipt') + 'Tóm tắt</h2>' +
       '<div class="total-line"><span>Tạm tính (' + qtyOf(items) + ' món)</span><span>' + money(total) + '</span></div>' +
       '<div class="total-line" style="margin-top:.3rem"><span>Phí giao hàng</span><span style="color:var(--ok)">Miễn phí</span></div>' +
-      '<hr style="border:0;border-top:2px dashed var(--muted);opacity:.4;margin:.8rem 0">' +
+      '<hr class="rule">' +
       '<div class="grand"><span>Tổng cộng</span><span class="v">' + money(total) + '</span></div>' +
       '<div class="actions" style="margin-top:1rem"><button type="button" class="btn btn-big btn-pink" data-act="place">' + ic('check') + '<span>Đặt hàng</span></button>' +
       '<button type="button" class="btn" data-act="draft-save">' + ic('file') + '<span>Lưu đơn nháp</span></button></div></aside></div></section>';
@@ -1510,7 +1523,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
   function pinSvg(x, y, color, emoji) {
     return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"><ellipse cy="1" rx="9" ry="3" fill="#000" opacity=".22"/>' +
-      '<path d="M0 0C-13-13-17-22-17-29a17 17 0 1 1 34 0C17-22 13-13 0 0z" fill="' + color + '" stroke="#0d0d12" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M0 0C-13-13-17-22-17-29a17 17 0 1 1 34 0C17-22 13-13 0 0z" fill="' + color + '" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>' +
       '<circle cy="-29" r="11.5" fill="#fff"/><text y="-23.5" font-size="15" text-anchor="middle">' + emoji + '</text></g>';
   }
   function roundedPath(pts, rad) {
@@ -1597,15 +1610,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       }
       s += '<rect class="m-side" x="' + (x + 4) + '" y="' + (y + 5) + '" width="' + w + '" height="' + h + '" rx="4"/>';
       if (kind === 'shop') {
-        s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="#ff8a00" stroke="#0d0d12" stroke-width="2"/>';
-        for (t = 0; t < 6; t++) s += '<rect x="' + (x + 1 + t * (w - 2) / 6) + '" y="' + (y + 1) + '" width="' + ((w - 2) / 6) + '" height="10" fill="' + (t % 2 ? '#fff' : '#f0137a') + '"/>';
+        s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="5" fill="#ff8a1f"/>';
+        for (t = 0; t < 6; t++) s += '<rect x="' + (x + 1 + t * (w - 2) / 6) + '" y="' + (y + 1) + '" width="' + ((w - 2) / 6) + '" height="10" fill="' + (t % 2 ? '#fff' : '#ff3b2f') + '"/>';
         s += '<rect x="' + (x + w / 2 - 6) + '" y="' + (y + h - 12) + '" width="12" height="11" rx="2" fill="#fff" opacity=".85"/>';
       } else {
-        s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="#7a4dff" stroke="#0d0d12" stroke-width="2"/>' +
+        s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="5" fill="#7c5cff"/>' +
           '<rect class="m-roof" x="' + (x + 4) + '" y="' + (y + 4) + '" width="' + (w - 8) + '" height="' + (h - 8) + '" rx="3"/>' +
-          '<rect x="' + (x + w / 2 - 5) + '" y="' + (y + h - 12) + '" width="10" height="11" rx="2" fill="#ffd60a"/>';
+          '<rect x="' + (x + w / 2 - 5) + '" y="' + (y + h - 12) + '" width="10" height="11" rx="2" fill="#ffe047"/>';
       }
-      pins += pinSvg(x + w / 2, y + 6, kind === 'shop' ? '#ff8a00' : '#00c569', kind === 'shop' ? '🍜' : '🏠');
+      pins += pinSvg(x + w / 2, y + 6, kind === 'shop' ? '#ff8a1f' : '#19b86b', kind === 'shop' ? '🍜' : '🏠');
       return s;
     }
     var BCOL = ['m-b1', 'm-b2', 'm-b3', 'm-b4', 'm-b5'];
@@ -1628,7 +1641,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           var x0 = bx + 6 + cc * cw + ix, y0 = by + 6 + rr * ch + iy, w0 = cw - 2 * ix, h0 = ch - 2 * iy;
           if (w0 < 8 || h0 < 8) continue;
           blocks += '<rect class="m-side" x="' + (x0 + 4).toFixed(1) + '" y="' + (y0 + 5).toFixed(1) + '" width="' + w0.toFixed(1) + '" height="' + h0.toFixed(1) + '" rx="3"/>' +
-            '<rect style="fill:var(--' + BCOL[Math.floor(R() * BCOL.length)] + ')" x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + w0.toFixed(1) + '" height="' + h0.toFixed(1) + '" rx="3" stroke="#0d0d12" stroke-opacity=".35" stroke-width="1.2"/>' +
+            '<rect style="fill:var(--' + BCOL[Math.floor(R() * BCOL.length)] + ')" x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + w0.toFixed(1) + '" height="' + h0.toFixed(1) + '" rx="3"/>' +
             '<rect class="m-roof" x="' + (x0 + 3).toFixed(1) + '" y="' + (y0 + 3).toFixed(1) + '" width="' + (w0 - 6).toFixed(1) + '" height="' + (h0 - 6).toFixed(1) + '" rx="2"/>';
           if (R() < 0.45) blocks += '<rect x="' + (x0 + w0 * 0.55).toFixed(1) + '" y="' + (y0 + h0 * 0.5).toFixed(1) + '" width="7" height="6" rx="1" fill="#000" opacity=".14"/>';
         }
@@ -1638,17 +1651,17 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     /* xe cộ chạy nền */
     var cars = '';
     if (!reduceMotion) {
-      var CC = ['#ff3b30', '#ffd60a', '#00b7ff', '#7a4dff', '#ffffff', '#00c569'];
+      var CC = ['#ff3b2f', '#ffe047', '#35b4ff', '#7c5cff', '#ffffff', '#19b86b'];
       for (k = 0; k < 6; k++) {
         var horiz = k % 2 === 0, dur = (14 + R() * 14).toFixed(1), col = CC[Math.floor(R() * CC.length)], fwd = R() < 0.5, p;
         if (horiz) {
           var yy = ys[Math.floor(R() * nr)] + (fwd ? 5 : -5);
           p = fwd ? 'M-30 ' + yy + 'H830' : 'M830 ' + yy + 'H-30';
-          cars += '<rect x="-7" y="-3.5" width="14" height="7" rx="3" fill="' + col + '" stroke="#0d0d12" stroke-width="1.2"><animateMotion dur="' + dur + 's" begin="-' + (R() * 14).toFixed(1) + 's" repeatCount="indefinite" path="' + p + '"/></rect>';
+          cars += '<rect x="-7" y="-3.5" width="14" height="7" rx="3" fill="' + col + '" stroke="rgba(0,0,0,.35)" stroke-width="1"><animateMotion dur="' + dur + 's" begin="-' + (R() * 14).toFixed(1) + 's" repeatCount="indefinite" path="' + p + '"/></rect>';
         } else {
           var xx = xs[Math.floor(R() * nc)] + (fwd ? 5 : -5);
           p = fwd ? 'M' + xx + ' -30V550' : 'M' + xx + ' 550V-30';
-          cars += '<rect x="-3.5" y="-7" width="7" height="14" rx="3" fill="' + col + '" stroke="#0d0d12" stroke-width="1.2"><animateMotion dur="' + dur + 's" begin="-' + (R() * 14).toFixed(1) + 's" repeatCount="indefinite" path="' + p + '"/></rect>';
+          cars += '<rect x="-3.5" y="-7" width="7" height="14" rx="3" fill="' + col + '" stroke="rgba(0,0,0,.35)" stroke-width="1"><animateMotion dur="' + dur + 's" begin="-' + (R() * 14).toFixed(1) + 's" repeatCount="indefinite" path="' + p + '"/></rect>';
         }
       }
     }
@@ -1684,8 +1697,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<rect class="m-ground" width="' + W + '" height="' + H + '"/>' + decor + edge + fill + dash + names + blocks + cars +
       '<path id="route-ghost" class="m-route-ghost" stroke-width="5" d="' + d + '"/>' +
       '<path id="route" class="m-route" stroke-width="6" d="' + d + '"/>' + pins +
-      '<g id="veh" transform="translate(' + pts[0][0] + ' ' + pts[0][1] + ')" style="opacity:0"><circle class="m-pulse" r="16" fill="#f0137a" opacity=".5"/>' +
-      '<circle r="15.5" fill="#fff" stroke="#0d0d12" stroke-width="2.6"/><text class="m-bob" y="6.5" font-size="19" text-anchor="middle">🛵</text></g></svg>';
+      '<g id="veh" transform="translate(' + pts[0][0] + ' ' + pts[0][1] + ')" style="opacity:0"><circle class="m-pulse" r="16" fill="#ff3b2f" opacity=".5"/>' +
+      '<circle r="15.5" fill="#fff" stroke="#ff3b2f" stroke-width="3.2"/><text class="m-bob" y="6.5" font-size="19" text-anchor="middle">🛵</text></g></svg>';
     return { svg: svg, d: d, pts: pts };
   }
 
@@ -1818,65 +1831,58 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function paintShare(ctx, W, H, img, o) {
     var ff = (window.getComputedStyle(document.body).fontFamily || 'sans-serif');
     var now = Date.now(), done = isDone(o, now), st = stageOf(o, now);
-    var g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#ff3d8b'); g.addColorStop(0.55, '#ff8a00'); g.addColorStop(1, '#7a4dff');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,255,255,.13)';
-    for (var dx = 20; dx < W; dx += 44) for (var dy = 20; dy < H; dy += 44) { ctx.beginPath(); ctx.arc(dx, dy, 2.6, 0, 6.3); ctx.fill(); }
+    ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffe047'; ctx.fillRect(0, 0, W, 14);
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#fff'; ctx.font = '900 56px ' + ff; ctx.fillText('🍔 Ăn Uống Thỏa Thích', W / 2, 92);
-    ctx.font = '700 28px ' + ff; ctx.fillText('Dopamine Sites', W / 2, 136);
+    ctx.font = '700 28px ' + ff; ctx.fillStyle = '#ffe047'; ctx.fillText('Dopamine Sites', W / 2, 136);
 
     var cx = 44, cy = 170, cw = W - 88, ch = H - cy - 96;
-    ctx.fillStyle = '#0d0d12'; rrPath(ctx, cx + 10, cy + 12, cw, ch, 44); ctx.fill();
     ctx.fillStyle = '#fff'; rrPath(ctx, cx, cy, cw, ch, 44); ctx.fill();
-    ctx.lineWidth = 6; ctx.strokeStyle = '#0d0d12'; ctx.stroke();
 
     var x = cx + 44, iw = cw - 88, y = cy + 44, right = x + iw;
     ctx.save(); rrPath(ctx, x, y, iw, 470, 34); ctx.clip();
     var sc = Math.max(iw / img.width, 470 / img.height), w2 = img.width * sc, h2 = img.height * sc;
     ctx.drawImage(img, x + (iw - w2) / 2, y + (470 - h2) / 2, w2, h2); ctx.restore();
-    ctx.lineWidth = 6; ctx.strokeStyle = '#0d0d12'; rrPath(ctx, x, y, iw, 470, 34); ctx.stroke();
     y += 470 + 44;
 
     var label = done ? '✓ Đã giao hàng thành công' : '🛵 ' + STAGE_NAME[st];
     ctx.font = '800 32px ' + ff; ctx.textAlign = 'left';
     var tw = ctx.measureText(label).width + 56;
-    ctx.fillStyle = done ? '#00c569' : '#ff8a00'; rrPath(ctx, x, y, tw, 60, 30); ctx.fill();
-    ctx.lineWidth = 4; ctx.strokeStyle = '#0d0d12'; ctx.stroke();
-    ctx.fillStyle = '#06150d'; ctx.textBaseline = 'middle'; ctx.fillText(label, x + 28, y + 31);
+    ctx.fillStyle = done ? '#19b86b' : '#ff8a1f'; rrPath(ctx, x, y, tw, 60, 30); ctx.fill();
+    ctx.fillStyle = '#0a0a0a'; ctx.textBaseline = 'middle'; ctx.fillText(label, x + 28, y + 31);
     ctx.textBaseline = 'alphabetic'; y += 60 + 50;
 
-    ctx.fillStyle = '#5b5b70'; ctx.font = '700 26px ' + ff; ctx.fillText('Mã đơn hàng', x, y); y += 58;
-    ctx.fillStyle = '#0d0d12'; ctx.font = '900 56px ' + ff; ctx.fillText(o.id, x, y); y += 50;
-    ctx.fillStyle = '#5b5b70'; ctx.font = '600 27px ' + ff;
+    ctx.fillStyle = '#65656f'; ctx.font = '700 26px ' + ff; ctx.fillText('Mã đơn hàng', x, y); y += 58;
+    ctx.fillStyle = '#0a0a0a'; ctx.font = '900 56px ' + ff; ctx.fillText(o.id, x, y); y += 50;
+    ctx.fillStyle = '#65656f'; ctx.font = '600 27px ' + ff;
     ctx.fillText('Thời gian đặt: ' + whenText(o.createdAt), x, y); y += 40;
     ctx.fillText('Địa chỉ giao hàng: Nhà mình', x, y); y += 40;
     ctx.fillText('Thanh toán: ' + payOf(o.pay).name, x, y); y += 36;
 
     function divider() {
-      ctx.save(); ctx.strokeStyle = 'rgba(13,13,18,.3)'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
+      ctx.save(); ctx.strokeStyle = 'rgba(10,10,10,.28)'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(right, y); ctx.stroke(); ctx.restore(); y += 40;
     }
     divider();
     var shown = o.items.slice(0, 6);
     shown.forEach(function (it) {
       var dd = dishOf(it), price = money(it.unit * it.qty);
-      ctx.font = '800 33px ' + ff; ctx.fillStyle = '#f0137a'; ctx.textAlign = 'right'; ctx.fillText(price, right, y);
+      ctx.font = '800 33px ' + ff; ctx.fillStyle = '#d52a19'; ctx.textAlign = 'right'; ctx.fillText(price, right, y);
       var pw = ctx.measureText(price).width;
-      ctx.fillStyle = '#0d0d12'; ctx.textAlign = 'left'; ctx.fillText(fitText(ctx, dd.name + ' x' + it.qty, iw - pw - 24), x, y);
+      ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'left'; ctx.fillText(fitText(ctx, dd.name + ' x' + it.qty, iw - pw - 24), x, y);
       var ot = optText(it);
-      if (ot) { y += 36; ctx.font = '600 24px ' + ff; ctx.fillStyle = '#5b5b70'; ctx.fillText(fitText(ctx, ot, iw), x, y); }
+      if (ot) { y += 36; ctx.font = '600 24px ' + ff; ctx.fillStyle = '#65656f'; ctx.fillText(fitText(ctx, ot, iw), x, y); }
       y += 52;
     });
     if (o.items.length > shown.length) {
-      ctx.font = '700 26px ' + ff; ctx.fillStyle = '#5b5b70'; ctx.fillText('+ ' + (o.items.length - shown.length) + ' món khác', x, y); y += 46;
+      ctx.font = '700 26px ' + ff; ctx.fillStyle = '#65656f'; ctx.fillText('+ ' + (o.items.length - shown.length) + ' món khác', x, y); y += 46;
     }
     divider();
-    ctx.font = '900 38px ' + ff; ctx.fillStyle = '#0d0d12'; ctx.textAlign = 'left'; ctx.fillText('Tổng cộng', x, y + 6);
-    ctx.fillStyle = '#f0137a'; ctx.font = '900 52px ' + ff; ctx.textAlign = 'right'; ctx.fillText(money(o.sum), right, y + 6);
+    ctx.font = '900 38px ' + ff; ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'left'; ctx.fillText('Tổng cộng', x, y + 6);
+    ctx.fillStyle = '#d52a19'; ctx.font = '900 52px ' + ff; ctx.textAlign = 'right'; ctx.fillText(money(o.sum), right, y + 6);
     y += 40;
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 30px ' + ff;
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffe047'; ctx.font = '800 30px ' + ff;
     ctx.fillText('Cảm ơn bạn đã đặt món! 🎉', W / 2, cy + (H - cy - 96) + 62);
     return y;
   }
@@ -2262,16 +2268,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   /* ==========================================================================
      20. KHỞI ĐỘNG
      ========================================================================== */
-  function buildBg() {
-    var el = $('#bg-emojis');
-    if (!el) return;
-    var em = ['🍜', '🍚', '🍔', '🍕', '🍟', '🥤', '🍰', '🍣', '🌮', '🍩', '🥗', '🍢', '🧋', '🍡'];
-    var n = window.innerWidth < 600 ? 10 : 18, h = '';
-    for (var i = 0; i < n; i++) {
-      h += '<span style="--x:' + randInt(0, 96) + '%;--y:' + randInt(0, 92) + '%;--s:' + (1.6 + Math.random() * 2.2).toFixed(2) + 'rem;--d:' + randInt(9, 18) + 's;--dl:-' + randInt(0, 12) + 's">' + em[i % em.length] + '</span>';
-    }
-    el.innerHTML = h;
-  }
   function registerSW() {
     if (!('serviceWorker' in navigator) || location.protocol.indexOf('http') !== 0) return;
     try { navigator.serviceWorker.register(SELF_SRC).catch(function () { /* không bắt buộc */ }); } catch (e) { /* bỏ qua */ }
@@ -2286,7 +2282,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function boot() {
     syncVisitThrottled(true);   // gửi yêu cầu đếm lượt truy cập NGAY, chạy song song với việc vẽ trang
     applyTheme(); applyFont(); applySize();
-    buildBg();
     navStack = [location.hash || '#/']; ui.nav = 'init';
     window.addEventListener('hashchange', onHash);
     appEl.addEventListener('click', onClick);
