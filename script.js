@@ -1591,6 +1591,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<button type="button" class="icon-btn" data-act="go" data-go="#/cart" aria-label="Giỏ hàng">' + ic('cart') +
       '<span class="badge cart-badge">' + cartQty() + '</span></button>';
   }
+  function menuBtn() {
+    return '<button type="button" class="icon-btn menu-btn" data-act="menu" aria-haspopup="dialog" aria-label="Mục lục" title="Mục lục">' +
+      '<span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="mb-t">Mục lục</span></button>';
+  }
   function pghead(title, sub, noCart) {
     return '<div class="pghead"><button type="button" class="btn back" data-act="back">' + ic('back') + '<span>Quay lại</span></button>' +
       '<h1 class="pgtitle">' + title + (sub ? '<small>' + sub + '</small>' : '') + '</h1>' + (noCart ? '' : cartBtn()) + '</div>';
@@ -1699,6 +1703,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var rec = S.recent.slice(0, 4);
     var cnt = function (c) { return DISHES.filter(function (d) { return d.cat === c; }).length; };
     return '<section class="page' + (ui.still ? ' still' : '') + '" id="home">' +
+      '<div class="topbar">' + menuBtn() + '<label class="search">' + ic('search') +
+      '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
+      '<button type="button" class="clear" id="q-clear" data-act="clear-q" aria-label="Xóa tìm kiếm"' + (ui.q ? '' : ' hidden') + '>' + ic('x') + '</button></label>' + cartBtn() + '</div>' +
       '<header class="hero">' +
       '<div class="stickers" aria-hidden="true"><span class="stk s1">🍔</span><span class="stk s2">🍜</span><span class="stk s3">🍚</span><span class="stk s4">🌶️</span></div>' +
       '<div class="hero-text">' +
@@ -1709,11 +1716,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '</div>' +
       '</header>' +
       '<section class="player" id="player" aria-label="Thông tin người chơi">' + playerHtml() + '</section>' +
-      '<div class="topbar"><label class="search">' + ic('search') +
-      '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
-      '<button type="button" class="clear" id="q-clear" data-act="clear-q" aria-label="Xóa tìm kiếm"' + (ui.q ? '' : ' hidden') + '>' + ic('x') + '</button></label>' + cartBtn() + '</div>' +
-      '<div class="toolbar"><button type="button" class="btn btn-violet tbtn-menu" data-act="menu" aria-haspopup="dialog"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span>Mục lục</span></button>' +
-      tbtn('sort', 'sort', 'Sắp xếp') + tbtn('share', 'share', 'Chia sẻ') + '</div>' +
+      '<div class="toolbar">' + tbtn('sort', 'sort', 'Sắp xếp') + tbtn('share', 'share', 'Chia sẻ') + '</div>' +
       collapse('settings', themePanel()) + collapse('font', fontPanel()) + collapse('sort', sortPanel()) + collapse('share', sharePanel()) +
       '<div class="quick">' +
       '<button type="button" class="tile tile-1" data-act="go" data-go="#/orders"><span class="emo">🧾</span><span class="lbl">Đơn hàng</span><span class="cnt" id="orders-cnt">' + S.orders.length + ' đơn</span></button>' +

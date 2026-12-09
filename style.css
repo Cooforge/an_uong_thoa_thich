@@ -1243,13 +1243,22 @@ a.btn { text-decoration: none; }
 
 /* ---------- 26. MỤC LỤC (MENU 3 GẠCH) ---------- */
 .toolbar { scroll-margin-top: 5.5rem; }
-.toolbar .tbtn-menu { grid-column: 1 / -1; }
-@media (min-width: 40rem) { .toolbar .tbtn-menu { grid-column: auto; } }
 .bars { display: inline-flex; flex: none; flex-direction: column; justify-content: center; align-items: flex-start; gap: .22rem; width: 1.15rem; height: 1.15rem; }
 .bars i { display: block; width: 100%; height: 2.5px; border-radius: 2px; background: currentColor; transition: width .25s cubic-bezier(.3, 1.4, .5, 1); }
 .bars i:nth-child(2) { width: 68%; }
-.tbtn-menu:hover .bars i:nth-child(2), .tbtn-menu:focus-visible .bars i:nth-child(2) { width: 100%; }
-.tbtn-menu:hover .bars i:nth-child(3), .tbtn-menu:focus-visible .bars i:nth-child(3) { width: 55%; }
+.menu-btn:hover .bars i:nth-child(2), .menu-btn:focus-visible .bars i:nth-child(2) { width: 100%; }
+.menu-btn:hover .bars i:nth-child(3), .menu-btn:focus-visible .bars i:nth-child(3) { width: 55%; }
+/* nút Mục lục ở góc trên bên trái, nằm trong thanh dính trên cùng */
+.menu-btn { gap: .55rem; font-weight: 800; }
+.menu-btn:hover { transform: translateY(-1px); }
+/* khi cỡ chữ rất lớn, nút tròn không phình theo để ô tìm kiếm còn chỗ */
+.topbar .icon-btn { width: min(2.9rem, 3rem, 48px); height: min(2.9rem, 48px); }
+.topbar .menu-btn .bars { width: min(1.15rem, 22px); height: min(1.15rem, 22px); }
+.menu-btn .mb-t { display: none; }
+@media (min-width: 30rem) {
+  .topbar .menu-btn { display: inline-flex; align-items: center; justify-content: center; width: auto; padding: 0 1.15rem 0 1.05rem; border-radius: 999px; white-space: nowrap; }
+  .menu-btn .mb-t { display: inline; }
+}
 .modal-back.drawer { place-items: stretch start; padding: 0; }
 .modal-back.drawer .modal {
   width: min(88vw, 23rem); height: 100dvh; max-height: none; padding: 1.1rem .8rem calc(1.2rem + env(safe-area-inset-bottom));
