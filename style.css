@@ -1251,6 +1251,53 @@ a.btn { text-decoration: none; }
   .cel-name { font-size: 1.6rem; }
 }
 
+/* ---------- 26. MỤC LỤC (MENU 3 GẠCH) ---------- */
+.toolbar { scroll-margin-top: 5.5rem; }
+.toolbar .tbtn-menu { grid-column: 1 / -1; }
+@media (min-width: 40rem) { .toolbar .tbtn-menu { grid-column: auto; } }
+.bars { display: inline-flex; flex: none; flex-direction: column; justify-content: center; align-items: flex-start; gap: .22rem; width: 1.15rem; height: 1.15rem; }
+.bars i { display: block; width: 100%; height: 2.5px; border-radius: 2px; background: currentColor; transition: width .25s cubic-bezier(.3, 1.4, .5, 1); }
+.bars i:nth-child(2) { width: 68%; }
+.tbtn-menu:hover .bars i:nth-child(2), .tbtn-menu:focus-visible .bars i:nth-child(2) { width: 100%; }
+.tbtn-menu:hover .bars i:nth-child(3), .tbtn-menu:focus-visible .bars i:nth-child(3) { width: 55%; }
+.modal-back.drawer { place-items: stretch start; padding: 0; }
+.modal-back.drawer .modal {
+  width: min(88vw, 23rem); height: 100dvh; max-height: none; padding: 1.1rem .8rem calc(1.2rem + env(safe-area-inset-bottom));
+  border-radius: 0 2rem 2rem 0; animation: drawerIn .42s cubic-bezier(.2, 1, .3, 1) both;
+}
+.modal-back.drawer.closing .modal { animation: drawerOut .19s ease both; }
+@keyframes drawerIn { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes drawerOut { to { transform: translateX(-100%); } }
+.modal .mn-title { display: flex; align-items: center; gap: .7rem; margin: .2rem 0 .8rem .5rem; padding-right: 3rem; font-size: 1.7rem; }
+.mn-list { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; }
+.mn-group { margin-top: 1rem; }
+.mn-cap { margin: 0 0 .3rem .6rem; color: var(--muted); font-size: .86rem; font-weight: 700; }
+.mn-item {
+  display: flex; align-items: center; gap: .75rem; width: 100%; padding: .45rem .6rem; border: 0; border-radius: 1.1rem; text-align: left;
+  background: transparent; color: var(--ink); font-weight: 700; line-height: 1.25;
+  transition: background-color .2s, transform .18s cubic-bezier(.3, 1.5, .5, 1);
+}
+.mn-item:hover { background: var(--bg-soft); transform: translateX(.2rem); }
+.mn-item:active { transform: scale(.98); }
+.mn-item.cur { background: var(--yellow); color: #0a0a0a; }
+.mn-i { flex: none; display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: .8rem; background: var(--bg-soft); font-size: 1.2rem; line-height: 1; }
+.mn-i svg { width: 1.15rem; height: 1.15rem; }
+.mn-item.cur .mn-i { background: rgba(255, 255, 255, .65); }
+.mn-t { flex: 1; min-width: 0; }
+.mn-m { flex: none; color: var(--muted); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mn-item.cur .mn-m { color: rgba(10, 10, 10, .7); }
+.mn-go { flex: none; width: 1rem; height: 1rem; opacity: .4; }
+.mn-t { overflow-wrap: break-word; }
+.modal .mn-title { white-space: nowrap; }
+@media (max-width: 26rem) {
+  .modal-back.drawer .modal { width: min(92vw, 23rem); padding-inline: .6rem; }
+  .mn-item { gap: .6rem; padding: .4rem .45rem; }
+  .mn-i { width: 2rem; height: 2rem; border-radius: .7rem; font-size: 1.05rem; }
+  .mn-i svg { width: 1rem; height: 1rem; }
+  .mn-go { display: none; }
+  .modal .mn-title { font-size: 1.45rem; }
+}
+
 /* ---------- 24. PHÔNG TIÊU ĐỀ NHÚNG SẴN (Anton · SIL OFL · đã cắt gọn: Latin + tiếng Việt) ---------- */
 @font-face {
   font-family: "AUT Anton";

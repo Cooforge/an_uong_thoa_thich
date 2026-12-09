@@ -6,7 +6,7 @@
      Để trống / giữ nguyên chữ DÁN... thì web vẫn chạy bình thường, chỉ đếm lượt
      truy cập ngay trong trình duyệt này.
    ============================================================================ */
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI9_GLlwC_W-F3B0ovyAL4acsb19cAE9X8FM2rEqPkwLZ00g4Fl5SD/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZ9Qr950glFRju47o5NoXI54WnmNVsIZAAp1QzKDYDG0P8a2sfQsGnkv6FHjpyxUJQ/exec';
 
 /* ----------------------------------------------------------------------------
    ➕ MUỐN THÊM MÓN ĂN MỚI?  Tìm danh sách DISHES bên dưới, copy 1 khối { ... },
@@ -1710,7 +1710,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="topbar"><label class="search">' + ic('search') +
       '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
       '<button type="button" class="clear" id="q-clear" data-act="clear-q" aria-label="Xóa tìm kiếm"' + (ui.q ? '' : ' hidden') + '>' + ic('x') + '</button></label>' + cartBtn() + '</div>' +
-      '<div class="toolbar">' + tbtn('settings', 'gear', 'Cài đặt') + tbtn('font', 'type', 'Đổi phông chữ') + tbtn('sort', 'sort', 'Sắp xếp') + tbtn('share', 'share', 'Chia sẻ') +
+      '<div class="toolbar"><button type="button" class="btn btn-violet tbtn-menu" data-act="menu" aria-haspopup="dialog"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span>Mục lục</span></button>' +
+      tbtn('settings', 'gear', 'Cài đặt') + tbtn('font', 'type', 'Đổi phông chữ') + tbtn('sort', 'sort', 'Sắp xếp') + tbtn('share', 'share', 'Chia sẻ') +
       '<button type="button" class="btn btn-pink" data-act="random">' + ic('dice') + '<span>Chọn ngẫu nhiên</span></button></div>' +
       collapse('settings', themePanel()) + collapse('font', fontPanel()) + collapse('sort', sortPanel()) + collapse('share', sharePanel()) +
       '<div class="quick">' +
@@ -2914,6 +2915,63 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function shipperOf(o) { return o && o.sh && SH_BY[o.sh] ? SH_BY[o.sh] : { e: STARTER.e, n: STARTER.n, k: '' }; }
 
   /* ==========================================================================
+     16d. MỤC LỤC (MENU 3 GẠCH)
+     ========================================================================== */
+  function mnIcon(i) { return '<span class="mn-i" aria-hidden="true">' + (/^[a-zA-Z]+$/.test(i) ? ic(i) : i) + '</span>'; }
+  function mnGo(hash, icon, label, meta) {
+    var cur = (location.hash || '#/') === hash;
+    return '<li><button type="button" class="mn-item' + (cur ? ' cur' : '') + '" data-act="go-close" data-go="' + hash + '"' + (cur ? ' aria-current="page"' : '') + '>' +
+      mnIcon(icon) + '<span class="mn-t">' + label + '</span>' + (meta ? '<span class="mn-m">' + meta + '</span>' : '') + ic('chevR', 'mn-go') + '</button></li>';
+  }
+  function mnAct(act, data, icon, label, meta) {
+    return '<li><button type="button" class="mn-item" data-act="' + act + '"' + data + '>' + mnIcon(icon) + '<span class="mn-t">' + label + '</span>' +
+      (meta ? '<span class="mn-m">' + meta + '</span>' : '') + ic('chevR', 'mn-go') + '</button></li>';
+  }
+  function mnGroup(title, items) { return '<div class="mn-group"><p class="mn-cap">' + title + '</p><ul class="mn-list">' + items.join('') + '</ul></div>'; }
+  function menuHtml() {
+    var L = lvInfo(S.game.xp), lg = streakInfo('login'), od = streakInfo('order');
+    return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng mục lục">' + ic('x') + '</button>' +
+      '<h2 class="mn-title"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Mục lục</h2>' +
+      '<ul class="mn-list mn-top">' + mnGo('#/', 'home', 'Trang chủ', '') + '</ul>' +
+      mnGroup('Của bạn', [
+        mnGo('#/profile', 'star', 'Hồ sơ của bạn', 'Cấp ' + L.lv),
+        mnGo('#/shippers', 'trophy', 'Bộ sưu tập Shipper', ownedCount() + '/' + SH_TOTAL),
+        mnGo('#/streak/login', '🔥', 'Chuỗi đăng nhập', lg.cur + ' ngày'),
+        mnGo('#/streak/order', '🚚', 'Chuỗi đặt đơn', od.cur + ' ngày')
+      ]) +
+      mnGroup('Món ăn', [
+        mnGo('#/recent', 'clock', 'Xem gần đây', ''),
+        mnGo('#/cat/noodle', CATS.noodle.emoji, CATS.noodle.title, ''),
+        mnGo('#/cat/rice', CATS.rice.emoji, CATS.rice.title, ''),
+        mnAct('menu-random', '', 'dice', 'Chọn ngẫu nhiên món ăn', '')
+      ]) +
+      mnGroup('Mua hàng', [
+        mnGo('#/cart', 'cart', 'Giỏ hàng', cartQty() ? String(cartQty()) : ''),
+        mnGo('#/orders', 'receipt', 'Đơn hàng', S.orders.length ? String(S.orders.length) : '')
+      ]) +
+      mnGroup('Tùy chỉnh', [
+        mnAct('menu-panel', ' data-p="settings"', 'gear', 'Cài đặt', ''),
+        mnAct('menu-panel', ' data-p="font"', 'type', 'Đổi phông chữ', ''),
+        mnAct('menu-panel', ' data-p="sort"', 'sort', 'Sắp xếp', ''),
+        mnAct('menu-panel', ' data-p="share"', 'share', 'Chia sẻ', '')
+      ]);
+  }
+  function openMenu() {
+    openModal(menuHtml());
+    var back = $('#modal-root .modal-back'), box = $('#modal-root .modal');
+    if (back) back.classList.add('drawer');
+    if (box) box.setAttribute('aria-label', 'Mục lục');
+  }
+  function syncPanels() {
+    $$('.toolbar .tbtn').forEach(function (b) { b.setAttribute('aria-expanded', String(!!ui.open[b.dataset.p])); });
+    $$('.collapse[id^="p-"]').forEach(function (c) { c.classList.toggle('open', !!ui.open[c.id.slice(2)]); });
+  }
+  function scrollToToolbar() {
+    var t = $('.toolbar');
+    if (t) t.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  /* ==========================================================================
      17. ĐIỀU HƯỚNG
      ========================================================================== */
   var navStack = [], scrollMem = {};
@@ -2945,8 +3003,11 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     else { navStack.push(h); ui.nav = 'forward'; }
     if (navStack.length > 60) navStack.shift();
     ui.open = {}; ui.still = false; ui.cal = null; ui.achAll = false; ui.lvAll = false; ui.histAll = false;
+    var wantPanel = ui.openNext; ui.openNext = '';
+    if (wantPanel) ui.open[wantPanel] = true;
     render();
-    window.scrollTo(0, ui.nav === 'back' ? (scrollMem[h] || 0) : 0);
+    if (wantPanel) { window.scrollTo(0, 0); scrollToToolbar(); }
+    else window.scrollTo(0, ui.nav === 'back' ? (scrollMem[h] || 0) : 0);
   }
 
   function render() {
@@ -3015,8 +3076,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     panel: function (el) {
       var id = el.dataset.p, open = !ui.open[id];
       ui.open = {}; if (open) ui.open[id] = true;
-      $$('.toolbar .tbtn').forEach(function (b) { b.setAttribute('aria-expanded', String(!!ui.open[b.dataset.p])); });
-      $$('.collapse[id^="p-"]').forEach(function (c) { c.classList.toggle('open', !!ui.open[c.id.slice(2)]); });
+      syncPanels();
+    },
+    menu: function () { openMenu(); },
+    'menu-random': function () { closeModal(true); openRandom(); },
+    'menu-panel': function (el) {
+      var id = el.dataset.p;
+      closeModal(true);
+      if (parseRoute().name !== 'home') { ui.openNext = id; go('#/'); return; }
+      ui.open = {}; ui.open[id] = true; syncPanels(); scrollToToolbar();
     },
     theme: function (el) { S.settings.theme = el.dataset.v; applyTheme(); save(); markActive(el); },
     font: function (el) {
