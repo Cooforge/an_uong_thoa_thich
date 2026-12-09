@@ -1686,7 +1686,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<button type="button" class="thumb" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + rateHtml(d.rating) + '</button>' +
       '<div class="dish-body"><span class="price">' + money(d.price) + '</span>' +
       '<button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' +
-      '<div class="add-wrap" data-id="' + esc(d.id) + '">' + addBtnHtml(d) + '</div></div></article>';
+      '<div class="add-wrap">' + addBtnHtml(d) + '</div></div></article>';
   }
   function gridInner(list) {
     if (!list.length) return '<div class="no-result" style="grid-column:1/-1"><span class="big">🔍</span>Không tìm thấy món nào phù hợp.</div>';
@@ -1773,14 +1773,14 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return g;
   }
   function galSrc(d, g) { return g.art ? dishArt(d) : imgSrc(d); }
-  function optBtn(kind, name, price, on) {
-    return '<button type="button" class="opt' + (on ? ' active' : '') + '" role="checkbox" aria-checked="' + on + '" data-act="opt" data-kind="' + kind + '" data-name="' + esc(name) + '">' +
+  function optBtn(kind, name, price, on, act) {
+    return '<button type="button" class="opt' + (on ? ' active' : '') + '" role="checkbox" aria-checked="' + on + '" data-act="' + (act || 'opt') + '" data-kind="' + kind + '" data-name="' + esc(name) + '">' +
       '<span class="tick">' + ic('check') + '</span><span>' + (name ? esc(name) : 'Không có') + ' <span class="sub">– ' + money(price) + '</span></span></button>';
   }
-  function optGroup(title, kind, list, chosen) {
+  function optGroup(title, kind, list, chosen, act) {
     if (!list.length) return '';
-    return '<div class="opt-group" id="g-' + kind + '"><h3>' + title + '</h3><div class="chips">' + optBtn(kind, '', 0, chosen.length === 0) +
-      list.map(function (o) { return optBtn(kind, o.name, o.price, chosen.indexOf(o.name) >= 0); }).join('') + '</div></div>';
+    return '<div class="opt-group" id="g-' + (act ? act + '-' : '') + kind + '"><h3>' + title + '</h3><div class="chips">' + optBtn(kind, '', 0, chosen.length === 0, act) +
+      list.map(function (o) { return optBtn(kind, o.name, o.price, chosen.indexOf(o.name) >= 0, act); }).join('') + '</div></div>';
   }
   function detailUnit() {
     var det = ui.detail, d = DISH_BY_ID[det.id];
@@ -2991,42 +2991,45 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '</div></div></li>';
   }
 
-  /* ---- Nút "ADD +" trên thẻ món: thêm nhanh 1 phần (không chọn gia vị / ăn kèm) ---- */
-  function quickLine(id) {
-    var key = lineKey(id, [], []);
-    return S.cart.filter(function (l) { return l.key === key; })[0];
-  }
+  /* ---- Nút "ADD +" trên thẻ món: mở khung thêm nhanh (ảnh · tên · sao · giá · gia vị · ăn kèm · số lượng · tạm tính) ---- */
   function addBtnHtml(d) {
-    var l = quickLine(d.id), n = l ? l.qty : 0, nm = esc(d.name), id = esc(d.id);
-    if (!n) {
-      return '<button type="button" class="btn btn-violet add-btn" data-act="quick-add" data-id="' + id + '" aria-label="Thêm ' + nm + ' vào giỏ hàng"><span>ADD</span>' + ic('plus', '', 3.2) + '</button>';
-    }
-    return '<div class="add-step" role="group" aria-label="Số lượng ' + nm + ' trong giỏ hàng">' +
-      '<button type="button" data-act="quick-qty" data-id="' + id + '" data-v="-1" aria-label="Bớt 1 ' + nm + '">' + ic('minus', '', 3.2) + '</button>' +
-      '<output aria-live="polite">' + n + '</output>' +
-      '<button type="button" data-act="quick-qty" data-id="' + id + '" data-v="1" aria-label="Thêm 1 ' + nm + '">' + ic('plus', '', 3.2) + '</button></div>';
+    return '<button type="button" class="btn btn-violet add-btn" data-act="quick-add" data-id="' + esc(d.id) + '" aria-haspopup="dialog" aria-label="Thêm ' + esc(d.name) + ' vào giỏ hàng"><span>ADD</span>' + ic('plus', '', 3.2) + '</button>';
   }
-  function syncAddBtns(only, pop) {
-    $$('.add-wrap').forEach(function (w) {
-      if (only && w.dataset.id !== only) return;
-      var d = DISH_BY_ID[w.dataset.id]; if (!d) return;
-      var ae = document.activeElement, had = ae && w.contains(ae), want = had && ae.dataset ? ae.dataset.v : '';
-      w.innerHTML = addBtnHtml(d);
-      if (had) {
-        var t = w.querySelector('[data-v="' + (want || '1') + '"]') || w.querySelector('button');
-        if (t) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }
-      }
-      if (pop) { w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); }
-    });
+  function qaUnit() {
+    var q = ui.qa, d = DISH_BY_ID[q.id];
+    return d.price + optPrice(d.spices, q.spices) + optPrice(d.sides, q.sides);
   }
-  function quickSet(id, delta) {
+  function qaHtml() {
+    var q = ui.qa, d = DISH_BY_ID[q.id];
+    return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng">' + ic('x') + '</button>' +
+      '<div class="qa-top"><span class="qa-pic">' + imgTag(d) + '</span><div class="qa-info"><h2 class="qa-name">' + esc(d.name) + '</h2>' +
+      '<div class="rate">' + ic('star') + '<span>' + rate1(d.rating) + '</span><span class="out">/ 5,0</span></div>' +
+      '<div class="qa-price">' + money(d.price) + '</div></div></div>' +
+      '<div class="qa-scroll">' +
+      optGroup('🌶️ Gia vị:', 'spice', d.spices, q.spices, 'qa-opt') + optGroup('🥬 Ăn kèm:', 'side', d.sides, q.sides, 'qa-opt') +
+      '<div class="qty-row"><span class="lbl">Số lượng</span><div class="qty"><button type="button" data-act="qa-qty" data-v="-1" aria-label="Giảm số lượng"' + (q.qty <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button>' +
+      '<output id="qa-qty" aria-live="polite">' + q.qty + '</output><button type="button" data-act="qa-qty" data-v="1" aria-label="Tăng số lượng">' + ic('plus') + '</button></div></div></div>' +
+      '<div class="qa-foot"><div class="total-line"><span>Tạm tính</span><span class="v" id="qa-total">' + money(qaUnit() * q.qty) + '</span></div>' +
+      '<button type="button" class="btn btn-big btn-pink" data-act="qa-add">' + ic('plus') + '<span>Thêm vào Giỏ hàng</span></button></div>';
+  }
+  function openQuick(id) {
     if (!DISH_BY_ID[id]) return;
-    if (delta > 0) addToCart(id, [], [], 1);
-    else {
-      var l = quickLine(id);
-      if (l) { l.qty -= 1; if (l.qty <= 0) S.cart = S.cart.filter(function (x) { return x !== l; }); save(); syncBadges(true); }
-    }
-    syncAddBtns(id, true);
+    ui.qa = { id: id, spices: [], sides: [], qty: 1 };
+    openModal(qaHtml(), function () { ui.qa = null; });
+    var back = $('#modal-root .modal-back'), box = $('#modal-root .modal');
+    if (back) back.classList.add('sheet');
+    if (box) box.setAttribute('aria-label', 'Thêm ' + DISH_BY_ID[id].name + ' vào giỏ hàng');
+  }
+  function updateQuick() {
+    var q = ui.qa; if (!q) return;
+    $$('.opt[data-act="qa-opt"]').forEach(function (b) {
+      var arr = b.dataset.kind === 'spice' ? q.spices : q.sides, name = b.dataset.name;
+      var on = name ? arr.indexOf(name) >= 0 : arr.length === 0;
+      b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on));
+    });
+    var n = $('#qa-qty'); if (n) n.textContent = q.qty;
+    var m = $('[data-act="qa-qty"][data-v="-1"]'); if (m) m.disabled = q.qty <= 1;
+    var t = $('#qa-total'); if (t) t.textContent = money(qaUnit() * q.qty);
   }
 
   /* ==========================================================================
@@ -3182,8 +3185,24 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       if (v) { S.settings.volLast = v; setVol(0, true); }
       else { setVol(S.settings.volLast || 60); }
     },
-    'quick-add': function (el) { quickSet(el.dataset.id, 1); sfx('add'); },
-    'quick-qty': function (el) { var d = parseInt(el.dataset.v, 10) || 0; quickSet(el.dataset.id, d); sfx(d > 0 ? 'add' : 'minus'); },
+    'quick-add': function (el) { openQuick(el.dataset.id); },
+    'qa-opt': function (el) {
+      var q = ui.qa; if (!q) return;
+      var arr = el.dataset.kind === 'spice' ? q.spices : q.sides, name = el.dataset.name;
+      if (!name) arr.length = 0;
+      else { var ix = arr.indexOf(name); if (ix >= 0) arr.splice(ix, 1); else arr.push(name); }
+      updateQuick();
+    },
+    'qa-qty': function (el) { if (!ui.qa) return; ui.qa.qty = clamp(ui.qa.qty + (parseInt(el.dataset.v, 10) || 0), 1, 99); updateQuick(); },
+    'qa-add': function () {
+      var q = ui.qa; if (!q) return;
+      var d = DISH_BY_ID[q.id], spices = q.spices.slice(), sides = q.sides.slice(), n = q.qty;
+      ui.qa = null;   // chặn bấm đúp khi khung đang đóng
+      closeModal();
+      addToCart(q.id, spices, sides, n);
+      sfx('add');
+      toast('Đã thêm ' + n + ' “' + d.name + '” vào giỏ hàng');
+    },
     'menu-panel': function (el) {
       var id = el.dataset.p;
       closeModal(true);
@@ -3471,7 +3490,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     window.addEventListener('online', function () { toast('Đã có mạng trở lại'); syncVisitThrottled(true); cacheImagesOnline(); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { syncVisitThrottled(false); if (ui.ready) pumpModals(); } });
     window.addEventListener('storage', function (e) {
-      if (e.key === KEY && e.newValue) { try { S = normalizeState(JSON.parse(e.newValue)); syncBadges(false); syncAddBtns(); syncVol(); refreshGameUI(); } catch (x) { /* bỏ qua */ } }
+      if (e.key === KEY && e.newValue) { try { S = normalizeState(JSON.parse(e.newValue)); syncBadges(false); syncVol(); refreshGameUI(); } catch (x) { /* bỏ qua */ } }
     });
     setInterval(tick, 1000);
     setInterval(function () { if (!document.hidden && parseRoute().name === 'home') syncVisitThrottled(false); }, 30000);
