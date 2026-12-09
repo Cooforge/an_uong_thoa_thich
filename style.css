@@ -194,7 +194,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* chữ tiêu đề dùng chung một kiểu */
 .hero-title, .sec-title, .pgtitle, .info h1, .tile .lbl, .big-price, .dish .price, .grand .v, .map-eta b,
-.roll-card .nm, .modal h2, .crash h2, .visit .num, .code-badge, .buybar .total-line .v, .bar .sum b {
+.modal h2, .crash h2, .visit .num, .code-badge, .buybar .total-line .v, .bar .sum b {
   font-family: var(--display);
   font-weight: var(--dw);
   letter-spacing: var(--dls);
@@ -851,15 +851,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .modal h2 { font-size: 1.6rem; padding-right: 3rem; margin-bottom: .9rem; }
 .modal h2 svg { width: 1.3rem; height: 1.3rem; vertical-align: -.2em; }
 .roll-stage { position: relative; display: grid; gap: .8rem; padding: .8rem; border-radius: 1.5rem; text-align: center; background: var(--bg-soft); }
-.roll-card { display: grid; gap: .7rem; transform-origin: 50% 90%; }
-.roll-card .pic { aspect-ratio: 4 / 3; overflow: hidden; border-radius: 1.2rem; background: var(--surface); }
-.roll-card .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.roll-card .nm { font-size: 1.7rem; }
-.roll-card .row { display: flex; justify-content: center; align-items: center; gap: 1rem; flex-wrap: wrap; font-size: 1.15rem; }
-.roll-card .price { color: var(--price); font-family: var(--display); font-weight: var(--dw); font-size: 1.5rem; text-transform: var(--dtt); font-variant-numeric: tabular-nums; }
-.roll-card.spinning .pic { filter: blur(1.5px) saturate(1.3); }
-.roll-card.spinning { animation: shake .35s linear infinite; }
-.roll-card.landed { animation: pop .55s cubic-bezier(.3, 1.9, .5, 1) both, sway 2.8s ease-in-out .6s infinite; }
 @keyframes sway { 0%, 100% { transform: rotate(-2.4deg) translateY(0); } 50% { transform: rotate(2.4deg) translateY(-.3rem); } }
 .modal .actions { margin-top: 1rem; }
 .modal .actions .btn { flex: 1 1 9rem; }
@@ -897,7 +888,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 @media (max-height: 30rem) and (orientation: landscape) {
   .modal { padding: .8rem; }
-  .roll-card .pic { aspect-ratio: 16 / 7; }
 }
 @media (min-width: 120rem) {
   .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
@@ -1286,6 +1276,7 @@ a.btn { text-decoration: none; }
 .mn-t { flex: 1; min-width: 0; }
 .mn-m { flex: none; color: var(--muted); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mn-item.cur .mn-m { color: rgba(10, 10, 10, .7); }
+.pn-x { margin-left: auto; }
 .mn-go { flex: none; width: 1rem; height: 1rem; opacity: .4; }
 .mn-t { overflow-wrap: break-word; }
 .modal .mn-title { white-space: nowrap; }

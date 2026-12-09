@@ -13,7 +13,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
    dán thêm vào cuối danh sách rồi sửa: id (không trùng), cat ('noodle' = Bún/Mì/Phở,
    'rice' = Cơm, 'other' = khác), name, price, rating, img (link ảnh — để '' nếu
    muốn dùng ảnh minh họa tự động), spices (Gia vị), sides (Ăn kèm).
-   Mọi thứ khác (tìm kiếm, sắp xếp, ngẫu nhiên, giỏ hàng…) tự cập nhật theo.
+   Mọi thứ khác (tìm kiếm, sắp xếp, giỏ hàng…) tự cập nhật theo.
    ---------------------------------------------------------------------------- */
 
 (function () {
@@ -201,7 +201,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sides:  [['Giá đỗ', 5000], ['Húng quế', 3000], ['Ngò gai', 2000], ['Hành lá, hành tây', 3000]]
     },
 
-    /* ---- Các món mẫu thêm vào để các trang Bún/Mì/Phở, Cơm, Ngẫu nhiên… có nội dung.
+    /* ---- Các món mẫu thêm vào để các trang Bún/Mì/Phở, Cơm… có nội dung.
             Ảnh minh họa được vẽ tự động; bạn có thể thay bằng link ảnh thật ở mục img. ---- */
     {
       id: 'bun-cha', cat: 'noodle', name: 'Bún chả Hà Nội', price: 35000, rating: 4.8, img: '', emoji: '🍜', hue: 28,
@@ -593,7 +593,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     { id: 'cart',    t: 'Thêm 2 món vào giỏ hàng',      goal: 2, xp: 20, coins: 5,  ev: 'cart' },
     { id: 'place',   t: 'Đặt 1 đơn hàng',               goal: 1, xp: 30, coins: 8,  ev: 'place' },
     { id: 'deliver', t: 'Nhận 1 đơn hàng giao thành công', goal: 1, xp: 40, coins: 10, ev: 'deliver' },
-    { id: 'random',  t: 'Thử “Chọn ngẫu nhiên” 1 lần',  goal: 1, xp: 15, coins: 4,  ev: 'random' },
+    { id: 'style',   t: 'Đổi giao diện hoặc phông chữ 1 lần', goal: 1, xp: 15, coins: 4, ev: 'style' },
     { id: 'search',  t: 'Tìm kiếm 1 món ăn',            goal: 1, xp: 15, coins: 4,  ev: 'search' },
     { id: 'share',   t: 'Chia sẻ website cho bạn bè',   goal: 1, xp: 25, coins: 6,  ev: 'share' }
   ];
@@ -1384,7 +1384,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var rootEl = $('#modal-root');
     var back = $('.modal-back', rootEl);
     if (!back) return;
-    stopRoll();
     var cb = rootEl._onClose; rootEl._onClose = null;
     var finish = function () {
       rootEl.innerHTML = '';
@@ -1608,13 +1607,16 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ---- Các nút chọn (có ô tích màu) ---- */
+  function pnClose(id) {
+    return '<button type="button" class="icon-btn sm pn-x" data-act="panel-close" data-p="' + id + '" aria-label="Đóng">' + ic('x') + '</button>';
+  }
   function themePanel() {
     var opts = [['light', 'Sáng', 'sun'], ['dark', 'Tối', 'moon'], ['system', 'Hệ thống', 'monitor']].map(function (o) {
       var on = S.settings.theme === o[0];
       return '<button type="button" class="opt round' + (on ? ' active' : '') + '" role="radio" aria-checked="' + on + '" data-act="theme" data-v="' + o[0] + '">' +
         '<span class="tick">' + ic('check') + '</span>' + ic(o[2], 'ic') + '<span>' + o[1] + '</span></button>';
     }).join('');
-    return '<div class="panel"><div class="group"><div class="group-title">' + ic('sun') + 'Giao diện</div><div class="chips" role="radiogroup" aria-label="Giao diện">' + opts + '</div></div></div>';
+    return '<div class="panel"><div class="group"><div class="group-title">' + ic('sun') + 'Giao diện' + pnClose('settings') + '</div><div class="chips" role="radiogroup" aria-label="Giao diện">' + opts + '</div></div></div>';
   }
   function fontPanel() {
     var opts = FONTS.map(function (f) {
@@ -1622,7 +1624,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       return '<button type="button" class="opt round' + (on ? ' active' : '') + '" role="radio" aria-checked="' + on + '" data-act="font" data-v="' + f.id +
         '" style="font-family:' + esc(f.css) + '"><span class="tick">' + ic('check') + '</span><span>' + esc(f.name) + '</span></button>';
     }).join('');
-    return '<div class="panel"><div class="group"><div class="group-title">' + ic('type') + 'Phông chữ</div><div class="fontlist" role="radiogroup" aria-label="Phông chữ">' + opts + '</div></div>' +
+    return '<div class="panel"><div class="group"><div class="group-title">' + ic('type') + 'Phông chữ' + pnClose('font') + '</div><div class="fontlist" role="radiogroup" aria-label="Phông chữ">' + opts + '</div></div>' +
       '<div class="group"><div class="sizebar"><span class="lbl">Đổi cỡ chữ</span>' +
       '<button type="button" class="btn btn-sm" data-act="size" data-v="-1" aria-label="Giảm cỡ chữ"><span class="a-small">-A</span></button>' +
       '<button type="button" class="btn btn-sm btn-yellow" data-act="size" data-v="0">Mặc định</button>' +
@@ -1711,8 +1713,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
       '<button type="button" class="clear" id="q-clear" data-act="clear-q" aria-label="Xóa tìm kiếm"' + (ui.q ? '' : ' hidden') + '>' + ic('x') + '</button></label>' + cartBtn() + '</div>' +
       '<div class="toolbar"><button type="button" class="btn btn-violet tbtn-menu" data-act="menu" aria-haspopup="dialog"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span>Mục lục</span></button>' +
-      tbtn('settings', 'gear', 'Cài đặt') + tbtn('font', 'type', 'Đổi phông chữ') + tbtn('sort', 'sort', 'Sắp xếp') + tbtn('share', 'share', 'Chia sẻ') +
-      '<button type="button" class="btn btn-pink" data-act="random">' + ic('dice') + '<span>Chọn ngẫu nhiên</span></button></div>' +
+      tbtn('sort', 'sort', 'Sắp xếp') + tbtn('share', 'share', 'Chia sẻ') + '</div>' +
       collapse('settings', themePanel()) + collapse('font', fontPanel()) + collapse('sort', sortPanel()) + collapse('share', sharePanel()) +
       '<div class="quick">' +
       '<button type="button" class="tile tile-1" data-act="go" data-go="#/orders"><span class="emo">🧾</span><span class="lbl">Đơn hàng</span><span class="cnt" id="orders-cnt">' + S.orders.length + ' đơn</span></button>' +
@@ -2363,47 +2364,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ==========================================================================
-     16. CHỌN NGẪU NHIÊN MÓN ĂN
-     ========================================================================== */
-  var roll = { timer: 0, last: '', cur: null };
-  function stopRoll() { if (roll.timer) clearTimeout(roll.timer); roll.timer = 0; }
-  function rollCard(d, cls) {
-    return '<div class="roll-card ' + cls + '"><div class="pic">' + imgTag(d) + '</div><div class="nm">' + esc(d.name) + '</div>' +
-      '<div class="row">' + rateHtml(d.rating) + '<span class="price">' + money(d.price) + '</span></div></div>';
-  }
-  function startRoll() {
-    stopRoll();
-    var stage = $('#roll-stage'), again = $('#roll-again'), open = $('#roll-open');
-    if (!stage) return;
-    var finals = DISHES.filter(function (d) { return d.id !== roll.last; });
-    var fin = pick(finals.length ? finals : DISHES), steps = reduceMotion ? 0 : 14, i = 0;
-    if (again) again.classList.add('is-off'); if (open) open.classList.add('is-off');
-    function next() {
-      if (!$('#roll-stage')) return;
-      if (i >= steps) {
-        stage.innerHTML = rollCard(fin, 'landed');
-        roll.last = fin.id; roll.cur = fin;
-        if (again) { again.classList.remove('is-off'); again.firstElementChild.classList.remove('dice-spin'); }
-        if (open) open.classList.remove('is-off');
-        return;
-      }
-      stage.innerHTML = rollCard(pick(DISHES), 'spinning');
-      i++;
-      roll.timer = setTimeout(next, 50 + i * i * 1.2);
-    }
-    if (again && again.firstElementChild) again.firstElementChild.classList.add('dice-spin');
-    next();
-  }
-  function openRandom() {
-    openModal('<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng">' + ic('x') + '</button>' +
-      '<h2>🎲 Chọn ngẫu nhiên món ăn</h2><div class="roll-stage" id="roll-stage"></div>' +
-      '<div class="actions"><button type="button" class="btn btn-pink" id="roll-again" data-act="rand-again">' + ic('dice') + '<span>Chọn lại</span></button>' +
-      '<button type="button" class="btn btn-yellow" id="roll-open" data-act="rand-open">' + ic('chevR') + '<span>Xem món này</span></button></div>');
-    startRoll();
-    taskEvent('random');
-  }
-
-  /* ==========================================================================
      16b. LÕI GAME: XP · LEVEL · SHIPPER · CHUỖI NGÀY · NHIỆM VỤ · THÀNH TÍCH
      ========================================================================== */
   var G = { evt: null, mq: [], day: '' };
@@ -2506,13 +2466,17 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
 
   /* --- nhiệm vụ mỗi ngày (3 nhiệm vụ, đổi theo ngày) --- */
   function ensureTasks() {
-    var g = S.game, today = dkey(Date.now());
-    if (g.tasks.date === today && g.tasks.list.length) return false;
+    var g = S.game, today = dkey(Date.now()), same = g.tasks.date === today;
+    if (same && g.tasks.list.length >= 3) return false;
     var r = rng(hashStr('aut-tasks-' + today)), pool = TASKS.slice();
     for (var i = pool.length - 1; i > 0; i--) {
       var j = Math.floor(r() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t;
     }
-    g.tasks = { date: today, list: pool.slice(0, 3).map(function (t) { return { id: t.id, p: 0, k: [], c: 0 }; }) };
+    var list = same ? g.tasks.list.slice() : [];   // cùng ngày mà thiếu nhiệm vụ → bổ sung, giữ tiến độ cũ
+    pool.forEach(function (t) {
+      if (list.length < 3 && !list.some(function (x) { return x.id === t.id; })) list.push({ id: t.id, p: 0, k: [], c: 0 });
+    });
+    g.tasks = { date: today, list: list };
     return true;
   }
   function taskEvent(ev, key) {
@@ -2929,31 +2893,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
   function mnGroup(title, items) { return '<div class="mn-group"><p class="mn-cap">' + title + '</p><ul class="mn-list">' + items.join('') + '</ul></div>'; }
   function menuHtml() {
-    var L = lvInfo(S.game.xp), lg = streakInfo('login'), od = streakInfo('order');
     return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng mục lục">' + ic('x') + '</button>' +
       '<h2 class="mn-title"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Mục lục</h2>' +
       '<ul class="mn-list mn-top">' + mnGo('#/', 'home', 'Trang chủ', '') + '</ul>' +
-      mnGroup('Của bạn', [
-        mnGo('#/profile', 'star', 'Hồ sơ của bạn', 'Cấp ' + L.lv),
-        mnGo('#/shippers', 'trophy', 'Bộ sưu tập Shipper', ownedCount() + '/' + SH_TOTAL),
-        mnGo('#/streak/login', '🔥', 'Chuỗi đăng nhập', lg.cur + ' ngày'),
-        mnGo('#/streak/order', '🚚', 'Chuỗi đặt đơn', od.cur + ' ngày')
-      ]) +
-      mnGroup('Món ăn', [
-        mnGo('#/recent', 'clock', 'Xem gần đây', ''),
-        mnGo('#/cat/noodle', CATS.noodle.emoji, CATS.noodle.title, ''),
-        mnGo('#/cat/rice', CATS.rice.emoji, CATS.rice.title, ''),
-        mnAct('menu-random', '', 'dice', 'Chọn ngẫu nhiên món ăn', '')
-      ]) +
-      mnGroup('Mua hàng', [
-        mnGo('#/cart', 'cart', 'Giỏ hàng', cartQty() ? String(cartQty()) : ''),
-        mnGo('#/orders', 'receipt', 'Đơn hàng', S.orders.length ? String(S.orders.length) : '')
-      ]) +
       mnGroup('Tùy chỉnh', [
         mnAct('menu-panel', ' data-p="settings"', 'gear', 'Cài đặt', ''),
-        mnAct('menu-panel', ' data-p="font"', 'type', 'Đổi phông chữ', ''),
-        mnAct('menu-panel', ' data-p="sort"', 'sort', 'Sắp xếp', ''),
-        mnAct('menu-panel', ' data-p="share"', 'share', 'Chia sẻ', '')
+        mnAct('menu-panel', ' data-p="font"', 'type', 'Đổi phông chữ', '')
       ]);
   }
   function openMenu() {
@@ -3011,7 +2956,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   function render() {
-    stopTrack(); stopRoll();
+    stopTrack();
     var r = parseRoute(), html = '';
     try {
       if (r.name === 'dish' && !DISH_BY_ID[r.arg]) { replaceTo('#/'); return; }
@@ -3079,23 +3024,24 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       syncPanels();
     },
     menu: function () { openMenu(); },
-    'menu-random': function () { closeModal(true); openRandom(); },
     'menu-panel': function (el) {
       var id = el.dataset.p;
       closeModal(true);
       if (parseRoute().name !== 'home') { ui.openNext = id; go('#/'); return; }
+      if (ui.open[id]) { ui.open = {}; syncPanels(); return; }   // bấm lại mục đang mở → đóng
       ui.open = {}; ui.open[id] = true; syncPanels(); scrollToToolbar();
     },
-    theme: function (el) { S.settings.theme = el.dataset.v; applyTheme(); save(); markActive(el); },
+    'panel-close': function () { ui.open = {}; syncPanels(); },
+    theme: function (el) { S.settings.theme = el.dataset.v; applyTheme(); save(); markActive(el); taskEvent('style'); },
     font: function (el) {
       var f = FONTS.filter(function (x) { return x.id === el.dataset.v; })[0];
       if (!f) return;
-      S.settings.font = f.id; S.settings.fontCss = f.css; applyFont(); save(); markActive(el);
+      S.settings.font = f.id; S.settings.fontCss = f.css; applyFont(); save(); markActive(el); taskEvent('style');
     },
     size: function (el) {
       var v = parseInt(el.dataset.v, 10);
       S.settings.size = v === 0 ? SIZE_DEFAULT : clamp(S.settings.size + v, 0, SIZES.length - 1);
-      applySize(); save();
+      applySize(); save(); taskEvent('style');
       var val = $('#size-val'); if (val) val.textContent = Math.round(SIZES[S.settings.size] * 100) + '%';
     },
     sort: function (el) {
@@ -3122,12 +3068,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       updateHomeList();
     },
 
-    random: function () { openRandom(); },
-    'rand-again': function (el) { if (!el.classList.contains('is-off')) startRoll(); },
-    'rand-open': function (el) {
-      if (el.classList.contains('is-off') || !roll.cur) return;
-      var id = roll.cur.id; closeModal(true); go('#/dish/' + encodeURIComponent(id));
-    },
     close: function () { closeModal(); },
     'modal-bg': function () { closeModal(); },
     'go-close': function (el) { closeModal(true); go(el.dataset.go); },
