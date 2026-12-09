@@ -723,7 +723,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function defaultState() {
     return {
       v: 1,
-      settings: { theme: 'system', font: 'system', fontCss: FONTS[0].css, size: SIZE_DEFAULT },
+      settings: { theme: 'system', font: 'system', fontCss: FONTS[0].css, size: SIZE_DEFAULT, volume: 60, volLast: 60 },
       cart: [],          // [{key, id, spices:[tên], sides:[tên], qty, sel}]
       recent: [],        // [{id, t}]
       orders: [],        // đơn đã đặt
@@ -757,6 +757,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       var f = FONTS.filter(function (x) { return x.id === st.font; })[0];
       if (f) { s.settings.font = f.id; s.settings.fontCss = f.css; }
       if (typeof st.size === 'number' && st.size >= 0 && st.size < SIZES.length) s.settings.size = Math.round(st.size);
+      if (typeof st.volume === 'number' && isFinite(st.volume)) s.settings.volume = clamp(Math.round(st.volume), 0, 100);
+      if (typeof st.volLast === 'number' && st.volLast >= 1 && st.volLast <= 100) s.settings.volLast = Math.round(st.volLast);
     }
     if (Array.isArray(raw.cart)) s.cart = raw.cart.map(sanitizeLine).filter(Boolean);
     if (Array.isArray(raw.recent)) {
@@ -1192,6 +1194,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     check: '<path d="M20 6 9 17l-5-5"/>',
     plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
     minus: '<path d="M5 12h14"/>',
+    volOff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9.5 5 5"/><path d="m21 9.5-5 5"/>',
+    volLow: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/>',
+    volMid: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',
+    volHigh: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
     monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -1679,7 +1685,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<article class="dish">' +
       '<button type="button" class="thumb" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + rateHtml(d.rating) + '</button>' +
       '<div class="dish-body"><span class="price">' + money(d.price) + '</span>' +
-      '<button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button></div></article>';
+      '<button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' +
+      '<div class="add-wrap" data-id="' + esc(d.id) + '">' + addBtnHtml(d) + '</div></div></article>';
   }
   function gridInner(list) {
     if (!list.length) return '<div class="no-result" style="grid-column:1/-1"><span class="big">🔍</span>Không tìm thấy món nào phù hợp.</div>';
@@ -2499,6 +2506,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (!it || !t || it.c || it.p < t.goal) return;
     it.c = 1; g.tasksDone++;
     toast('Nhận thưởng: +' + t.xp + ' XP, +' + t.coins + ' xu');
+    sfx('coin');
     addXp(t.xp, t.coins);
     afterGain();
   }
@@ -2545,7 +2553,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (!G.mq.length || document.hidden || $('.modal-back')) return;
     var m = G.mq.shift();
     openModal(m.html, function () { setTimeout(pumpModals, 320); });
-    if (m.kind === 'big') confetti();
+    if (m.kind === 'big') { confetti(); sfx('win'); }
   }
   function flush() {
     var e = G.evt;
@@ -2882,6 +2890,146 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function shipperOf(o) { return o && o.sh && SH_BY[o.sh] ? SH_BY[o.sh] : { e: STARTER.e, n: STARTER.n, k: '' }; }
 
   /* ==========================================================================
+     16e. ÂM THANH · ÂM LƯỢNG 0–100 · NÚT "ADD +"
+     Âm thanh được tạo trực tiếp bằng Web Audio (không cần file, chạy được khi ngoại tuyến).
+     ========================================================================== */
+  var AU = { ctx: null, master: null, played: false, gesture: false, lastBlip: 0 };
+  function getVol() {
+    var v = S && S.settings ? S.settings.volume : 60;
+    return typeof v === 'number' && isFinite(v) ? clamp(Math.round(v), 0, 100) : 60;
+  }
+  function audioCtx() {
+    if (AU.ctx) return AU.ctx;
+    try {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      AU.ctx = new C();
+      AU.master = AU.ctx.createGain();
+      AU.master.connect(AU.ctx.destination);
+    } catch (e) { AU.ctx = null; }
+    return AU.ctx;
+  }
+  function wakeAudio(c) {
+    try { if (c.state === 'suspended') { var p = c.resume(); if (p && p.catch) p.catch(function () { /* chưa được phép phát */ }); } } catch (e) { /* bỏ qua */ }
+  }
+  // [tần số đầu, tần số cuối, độ dài (s), kiểu sóng, độ lớn, độ trễ (s)]
+  var SFX = {
+    tick:  [[1500, 1000, 0.035, 'triangle', 0.2]],
+    add:   [[520, 780, 0.09, 'sine', 0.55], [780, 1170, 0.13, 'sine', 0.45, 0.07]],
+    minus: [[620, 380, 0.1, 'sine', 0.45]],
+    vol:   [[880, 880, 0.09, 'sine', 0.5]],
+    coin:  [[988, 988, 0.07, 'square', 0.16], [1319, 1319, 0.24, 'square', 0.16, 0.07]],
+    ok:    [[523, 523, 0.1, 'triangle', 0.45], [659, 659, 0.1, 'triangle', 0.45, 0.09], [784, 784, 0.1, 'triangle', 0.45, 0.18], [1047, 1047, 0.32, 'triangle', 0.5, 0.27]],
+    win:   [[784, 784, 0.12, 'triangle', 0.5], [988, 988, 0.12, 'triangle', 0.5, 0.1], [1175, 1175, 0.12, 'triangle', 0.5, 0.2], [1568, 1568, 0.42, 'triangle', 0.55, 0.3], [2093, 2093, 0.26, 'sine', 0.22, 0.4]]
+  };
+  function tone(c, t0, n) {
+    var o = c.createOscillator(), g = c.createGain(), dur = n[2];
+    o.type = n[3];
+    o.frequency.setValueAtTime(n[0], t0);
+    if (n[1] !== n[0]) o.frequency.exponentialRampToValueAtTime(n[1], t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(n[4], t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(AU.master);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function sfx(name) {
+    AU.played = true;                       // đã có âm riêng → không phát thêm tiếng "tách" chung
+    var v = getVol(), seq = SFX[name];
+    if (!v || !seq || !AU.gesture) return;  // chưa chạm vào trang thì trình duyệt không cho phát tiếng
+    var c = audioCtx();
+    if (!c) return;
+    try {
+      wakeAudio(c);
+      AU.master.gain.setValueAtTime(Math.pow(v / 100, 1.7) * 0.9, c.currentTime);
+      var t0 = c.currentTime + 0.01;
+      seq.forEach(function (n) { tone(c, t0 + (n[5] || 0), n); });
+    } catch (e) { /* bỏ qua */ }
+  }
+
+  function volIcon(v) { return v === 0 ? 'volOff' : v <= 33 ? 'volLow' : v <= 66 ? 'volMid' : 'volHigh'; }
+  function syncVol() {
+    var box = $('#vol');
+    if (!box) return;
+    var v = getVol(), n = $('#vol-n'), r = $('#vol-r'), i = $('#vol-i'), m = $('#vol-minus'), p = $('#vol-plus');
+    box.style.setProperty('--p', v + '%');
+    box.classList.toggle('is-mute', v === 0);
+    if (n) n.textContent = String(v);
+    if (r) { if (+r.value !== v) r.value = String(v); r.setAttribute('aria-valuetext', v ? v + ' trên 100' : 'Tắt tiếng'); }
+    if (i) { i.innerHTML = ic(volIcon(v)); i.setAttribute('aria-label', v ? 'Tắt tiếng' : 'Bật âm thanh'); }
+    if (m) m.setAttribute('aria-disabled', String(v <= 0));
+    if (p) p.setAttribute('aria-disabled', String(v >= 100));
+  }
+  function setVol(v, quiet) {
+    v = clamp(Math.round(v), 0, 100);
+    S.settings.volume = v;
+    if (v > 0) S.settings.volLast = v;
+    save();
+    syncVol();
+    if (!quiet && v > 0) {
+      var now = Date.now();
+      if (now - AU.lastBlip > 90) { AU.lastBlip = now; sfx('vol'); }
+    }
+  }
+  var holdT = 0, holdI = 0;
+  function stopHold() { clearTimeout(holdT); clearInterval(holdI); holdT = holdI = 0; }
+  function volStep(d) {
+    var v = getVol(), n = clamp(v + d, 0, 100);
+    if (!$('#vol') || n === v) { stopHold(); return; }
+    setVol(n);
+  }
+  function volHtml() {
+    var v = getVol();
+    return '<li class="mn-vol-li"><div class="mn-vol' + (v ? '' : ' is-mute') + '" id="vol" style="--p:' + v + '%" role="group" aria-labelledby="vol-t">' +
+      '<div class="vol-top"><button type="button" class="vol-i" id="vol-i" data-act="vol-mute" aria-label="' + (v ? 'Tắt tiếng' : 'Bật âm thanh') + '">' + ic(volIcon(v)) + '</button>' +
+      '<span class="vol-t" id="vol-t">Âm lượng</span>' +
+      '<span class="vol-num"><output id="vol-n" for="vol-r">' + v + '</output><small>/100</small></span></div>' +
+      '<div class="vol-row">' +
+      '<button type="button" class="vol-b" id="vol-minus" data-act="vol" data-v="-5" aria-label="Giảm âm lượng" aria-disabled="' + (v <= 0) + '">' + ic('minus') + '</button>' +
+      '<input type="range" id="vol-r" min="0" max="100" step="1" value="' + v + '" aria-label="Âm lượng" aria-valuetext="' + (v ? v + ' trên 100' : 'Tắt tiếng') + '">' +
+      '<button type="button" class="vol-b" id="vol-plus" data-act="vol" data-v="5" aria-label="Tăng âm lượng" aria-disabled="' + (v >= 100) + '">' + ic('plus') + '</button>' +
+      '</div></div></li>';
+  }
+
+  /* ---- Nút "ADD +" trên thẻ món: thêm nhanh 1 phần (không chọn gia vị / ăn kèm) ---- */
+  function quickLine(id) {
+    var key = lineKey(id, [], []);
+    return S.cart.filter(function (l) { return l.key === key; })[0];
+  }
+  function addBtnHtml(d) {
+    var l = quickLine(d.id), n = l ? l.qty : 0, nm = esc(d.name), id = esc(d.id);
+    if (!n) {
+      return '<button type="button" class="btn btn-violet add-btn" data-act="quick-add" data-id="' + id + '" aria-label="Thêm ' + nm + ' vào giỏ hàng"><span>ADD</span>' + ic('plus', '', 3.2) + '</button>';
+    }
+    return '<div class="add-step" role="group" aria-label="Số lượng ' + nm + ' trong giỏ hàng">' +
+      '<button type="button" data-act="quick-qty" data-id="' + id + '" data-v="-1" aria-label="Bớt 1 ' + nm + '">' + ic('minus', '', 3.2) + '</button>' +
+      '<output aria-live="polite">' + n + '</output>' +
+      '<button type="button" data-act="quick-qty" data-id="' + id + '" data-v="1" aria-label="Thêm 1 ' + nm + '">' + ic('plus', '', 3.2) + '</button></div>';
+  }
+  function syncAddBtns(only, pop) {
+    $$('.add-wrap').forEach(function (w) {
+      if (only && w.dataset.id !== only) return;
+      var d = DISH_BY_ID[w.dataset.id]; if (!d) return;
+      var ae = document.activeElement, had = ae && w.contains(ae), want = had && ae.dataset ? ae.dataset.v : '';
+      w.innerHTML = addBtnHtml(d);
+      if (had) {
+        var t = w.querySelector('[data-v="' + (want || '1') + '"]') || w.querySelector('button');
+        if (t) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }
+      }
+      if (pop) { w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); }
+    });
+  }
+  function quickSet(id, delta) {
+    if (!DISH_BY_ID[id]) return;
+    if (delta > 0) addToCart(id, [], [], 1);
+    else {
+      var l = quickLine(id);
+      if (l) { l.qty -= 1; if (l.qty <= 0) S.cart = S.cart.filter(function (x) { return x !== l; }); save(); syncBadges(true); }
+    }
+    syncAddBtns(id, true);
+  }
+
+  /* ==========================================================================
      16d. MỤC LỤC (MENU 3 GẠCH)
      ========================================================================== */
   function mnIcon(i) { return '<span class="mn-i" aria-hidden="true">' + (/^[a-zA-Z]+$/.test(i) ? ic(i) : i) + '</span>'; }
@@ -2901,7 +3049,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<ul class="mn-list mn-top">' + mnGo('#/', 'home', 'Trang chủ', '') + '</ul>' +
       mnGroup('Tùy chỉnh', [
         mnAct('menu-panel', ' data-p="settings"', 'gear', 'Cài đặt', ''),
-        mnAct('menu-panel', ' data-p="font"', 'type', 'Đổi phông chữ', '')
+        mnAct('menu-panel', ' data-p="font"', 'type', 'Đổi phông chữ', ''),
+        volHtml()
       ]);
   }
   function openMenu() {
@@ -3027,6 +3176,14 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       syncPanels();
     },
     menu: function () { openMenu(); },
+    vol: function (el, e) { AU.played = true; if (e && e.detail === 0) volStep(parseInt(el.dataset.v, 10) || 0); },   // chuột/chạm xử lý ở pointerdown; bàn phím xử lý ở đây
+    'vol-mute': function () {
+      var v = getVol();
+      if (v) { S.settings.volLast = v; setVol(0, true); }
+      else { setVol(S.settings.volLast || 60); }
+    },
+    'quick-add': function (el) { quickSet(el.dataset.id, 1); sfx('add'); },
+    'quick-qty': function (el) { var d = parseInt(el.dataset.v, 10) || 0; quickSet(el.dataset.id, d); sfx(d > 0 ? 'add' : 'minus'); },
     'menu-panel': function (el) {
       var id = el.dataset.p;
       closeModal(true);
@@ -3110,6 +3267,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     add: function () {
       var det = ui.detail, d = DISH_BY_ID[det.id];
       addToCart(det.id, det.spices.slice(), det.sides.slice(), det.qty);
+      sfx('add');
       toast('Đã thêm ' + det.qty + ' “' + d.name + '” vào giỏ hàng');
     },
     buy: function () {
@@ -3151,6 +3309,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     place: function () {
       var co = S.checkout;
       if (!co || !co.items.length) { go('#/cart'); return; }
+      sfx('ok');
       var code = newOrderCode();
       while (findOrder(code)) code = newOrderCode();
       var o = {
@@ -3215,7 +3374,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (act === 'modal-bg' && e.target !== el) return;
     var fn = ACT[act];
     if (!fn) return;
+    AU.played = false;
     try { fn(el, e); } catch (err) { try { console.error(err); } catch (x) { /* bỏ qua */ } }
+    if (!AU.played && act !== 'modal-bg') sfx('tick');
   }
 
   /* ==========================================================================
@@ -3279,6 +3440,21 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       if (e.target && e.target.id === 'q' && e.key === 'Enter') e.target.blur();
     });
     document.addEventListener('pointerdown', ripple, { passive: true });
+    // âm lượng: chạm / bấm giữ nút − + (lặp lại khi giữ); trình duyệt chỉ cho phát tiếng sau khi người dùng chạm vào trang
+    document.addEventListener('pointerdown', function (e) {
+      AU.gesture = true;
+      if (getVol()) { var c = audioCtx(); if (c) wakeAudio(c); }
+      var b = e.target && e.target.closest ? e.target.closest('[data-act="vol"]') : null;
+      if (!b || e.button > 0) return;
+      var d = parseInt(b.dataset.v, 10) || 0;
+      stopHold(); volStep(d);
+      holdT = setTimeout(function () { holdI = setInterval(function () { volStep(d); }, 70); }, 380);
+    }, { passive: true });
+    ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { (ev === 'blur' ? window : document).addEventListener(ev, stopHold); });
+    document.addEventListener('keydown', function () { AU.gesture = true; }, { passive: true });
+    document.addEventListener('input', function (e) {
+      if (e.target && e.target.id === 'vol-r') setVol(+e.target.value);
+    });
     document.addEventListener('keydown', function (e) {
       var back = $('.modal-back');
       if (!back) return;
@@ -3295,7 +3471,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     window.addEventListener('online', function () { toast('Đã có mạng trở lại'); syncVisitThrottled(true); cacheImagesOnline(); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { syncVisitThrottled(false); if (ui.ready) pumpModals(); } });
     window.addEventListener('storage', function (e) {
-      if (e.key === KEY && e.newValue) { try { S = normalizeState(JSON.parse(e.newValue)); syncBadges(false); refreshGameUI(); } catch (x) { /* bỏ qua */ } }
+      if (e.key === KEY && e.newValue) { try { S = normalizeState(JSON.parse(e.newValue)); syncBadges(false); syncAddBtns(); syncVol(); refreshGameUI(); } catch (x) { /* bỏ qua */ } }
     });
     setInterval(tick, 1000);
     setInterval(function () { if (!document.hidden && parseRoute().name === 'home') syncVisitThrottled(false); }, 30000);
