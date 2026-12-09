@@ -733,6 +733,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sort: '',          // '' | 'desc' | 'asc'
       vid: '',           // mã ngẫu nhiên của trình duyệt (đếm lượt truy cập)
       visit: { done: false, total: 0 },
+      pillOff: {},       // {mã đơn: 1} — đơn đã bấm ✕ trên thanh theo dõi nổi
       game: defaultGame()   // XP · xu · Shipper · chuỗi ngày · nhiệm vụ · thành tích
     };
   }
@@ -782,6 +783,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (raw.sort === 'asc' || raw.sort === 'desc') s.sort = raw.sort;
     if (typeof raw.vid === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(raw.vid)) s.vid = raw.vid;
     if (isObj(raw.visit)) s.visit = { done: !!raw.visit.done, total: Math.max(0, parseInt(raw.visit.total, 10) || 0) };
+    if (isObj(raw.pillOff)) s.orders.forEach(function (o) { if (raw.pillOff[o.id]) s.pillOff[o.id] = 1; });
     s.game = normalizeGame(raw.game);
     return s;
   }
@@ -3033,6 +3035,51 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ==========================================================================
+     16f. THANH THEO DÕI ĐƠN NỔI (emoji Shipper · đếm ngược · trạng thái · chạm để theo dõi)
+     ========================================================================== */
+  var OTP_TXT = ['', 'Chờ quán xác nhận', 'Quán đang chuẩn bị', 'Đang giao'];
+  var otpEl = null, otpSig = '';
+  // đơn đang chạy sắp tới nơi nhất (bỏ đơn đã ẩn và đơn đang mở trang theo dõi)
+  function otpPick(now, skipId) {
+    var best = null, n = 0, off = S.pillOff || {};
+    S.orders.forEach(function (o) {
+      if (typeof o.total !== 'number' || isDone(o, now) || off[o.id] || o.id === skipId) return;
+      n++;
+      if (!best || o.createdAt + o.total < best.createdAt + best.total) best = o;
+    });
+    return { o: best, n: n };
+  }
+  function otpHtml(o, st, n) {
+    var sh = shipperOf(o);
+    return '<button type="button" class="otp-main" data-act="otp-open" data-id="' + esc(o.id) + '" aria-label="Theo dõi đơn hàng ' + esc(o.id) + ': ' + OTP_TXT[st] + '">' +
+      '<span class="otp-e" aria-hidden="true">' + sh.e + (n > 1 ? '<i class="otp-n">' + n + '</i>' : '') + '</span>' +
+      '<span class="otp-t"><b class="otp-time" id="otp-time">' + mmss(o.createdAt + o.total - Date.now()) + '</b>' +
+      '<span class="otp-s">' + OTP_TXT[st] + ' — chạm để theo dõi</span></span></button>' +
+      '<button type="button" class="otp-x" data-act="otp-x" data-id="' + esc(o.id) + '" aria-label="Ẩn thanh theo dõi đơn hàng">' + ic('x', '', 3) + '</button>';
+  }
+  function otpUpdate() {
+    var r = parseRoute(), now = Date.now();
+    var pk = otpPick(now, r.name === 'track' ? r.arg : ''), o = pk.o;
+    var hide = !o || r.name === 'dish' || r.name === 'cart' || r.name === 'checkout';   // các trang này đã có thanh nút ở đáy
+    if (!otpEl) {
+      if (hide) return;
+      otpEl = document.createElement('div');
+      otpEl.id = 'otp'; otpEl.className = 'otp'; otpEl.setAttribute('role', 'region'); otpEl.setAttribute('aria-label', 'Đơn hàng đang giao');
+      otpEl.hidden = true;
+      otpEl.addEventListener('click', onClick);
+      document.body.appendChild(otpEl);
+    }
+    if (hide) {
+      if (!otpEl.hidden) { otpEl.hidden = true; otpSig = ''; document.body.classList.remove('has-otp'); }
+      return;
+    }
+    var st = stageOf(o, now), sig = o.id + '|' + st + '|' + pk.n;
+    if (sig !== otpSig || otpEl.hidden) { otpSig = sig; otpEl.innerHTML = otpHtml(o, st, pk.n); }
+    var t = $('#otp-time'); if (t) t.textContent = mmss(o.createdAt + o.total - now);
+    if (otpEl.hidden) { otpEl.hidden = false; document.body.classList.add('has-otp'); }
+  }
+
+  /* ==========================================================================
      16d. MỤC LỤC (MENU 3 GẠCH)
      ========================================================================== */
   function mnIcon(i) { return '<span class="mn-i" aria-hidden="true">' + (/^[a-zA-Z]+$/.test(i) ? ic(i) : i) + '</span>'; }
@@ -3138,6 +3185,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (r.name === 'home') renderVisit();
     if (r.name === 'orders') ui.ordSig = ordersSig();
     if (r.name === 'track') startTrack(findOrder(r.arg));
+    otpUpdate();
   }
   function rerender() {
     var y = window.pageYOffset;
@@ -3184,6 +3232,11 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       var v = getVol();
       if (v) { S.settings.volLast = v; setVol(0, true); }
       else { setVol(S.settings.volLast || 60); }
+    },
+    'otp-open': function (el) { go('#/track/' + encodeURIComponent(el.dataset.id)); },
+    'otp-x': function (el) {
+      if (!S.pillOff) S.pillOff = {};
+      S.pillOff[el.dataset.id] = 1; save(); otpUpdate();
     },
     'quick-add': function (el) { openQuick(el.dataset.id); },
     'qa-opt': function (el) {
@@ -3409,6 +3462,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       }
     });
     if (changed) save();
+    try { otpUpdate(); } catch (e) { /* bỏ qua */ }
     if (ui.ready) { try { gameTick(); } catch (e) { try { console.error(e); } catch (x) { /* bỏ qua */ } } }
     if (r.name === 'orders') {
       var sig = ordersSig();
@@ -3490,7 +3544,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     window.addEventListener('online', function () { toast('Đã có mạng trở lại'); syncVisitThrottled(true); cacheImagesOnline(); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { syncVisitThrottled(false); if (ui.ready) pumpModals(); } });
     window.addEventListener('storage', function (e) {
-      if (e.key === KEY && e.newValue) { try { S = normalizeState(JSON.parse(e.newValue)); syncBadges(false); syncVol(); refreshGameUI(); } catch (x) { /* bỏ qua */ } }
+      if (e.key === KEY && e.newValue) { try { S = normalizeState(JSON.parse(e.newValue)); syncBadges(false); syncVol(); otpUpdate(); refreshGameUI(); } catch (x) { /* bỏ qua */ } }
     });
     setInterval(tick, 1000);
     setInterval(function () { if (!document.hidden && parseRoute().name === 'home') syncVisitThrottled(false); }, 30000);

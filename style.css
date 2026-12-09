@@ -1404,3 +1404,41 @@ a.btn { text-decoration: none; }
   .vol-b { width: 2.4rem; height: 2.4rem; }
   .add-btn { font-size: .9rem; }
 }
+
+/* ---------- 28. THANH THEO DÕI ĐƠN NỔI ---------- */
+.otp {
+  position: fixed; z-index: 45; left: max(.8rem, env(safe-area-inset-left)); bottom: calc(.9rem + env(safe-area-inset-bottom));
+  max-width: min(22rem, calc(100vw - 1.6rem));
+  animation: otpIn .55s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.otp[hidden] { display: none; }
+.otp-main {
+  display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 4rem; padding: .45rem 1.4rem .45rem .5rem; text-align: left;
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--line-2); border-radius: 999px; box-shadow: var(--lift);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), box-shadow .2s;
+}
+.otp-main:hover { transform: translateY(-.15rem); }
+.otp-main:active { transform: scale(.97); }
+.otp-e {
+  position: relative; flex: none; display: grid; place-items: center; width: 3.1rem; height: 3.1rem; border-radius: 50%;
+  background: var(--yellow); font-size: 1.75rem; line-height: 1; animation: otpBob 1.7s ease-in-out infinite;
+}
+.otp-n {
+  position: absolute; top: -.25rem; left: -.25rem; min-width: 1.35rem; height: 1.35rem; padding: 0 .3rem; display: grid; place-items: center;
+  border-radius: 999px; background: var(--ink); color: var(--bg); font: 800 .75rem/1 var(--font); font-style: normal; box-shadow: 0 0 0 2px var(--surface);
+}
+.otp-t { display: grid; gap: .1rem; min-width: 0; }
+.otp-time { color: var(--price); font-family: var(--display); font-weight: var(--dw); letter-spacing: var(--dls); font-size: 1.65rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.otp-s { color: var(--muted); font-size: .85rem; font-weight: 700; line-height: 1.2; }
+.otp-x {
+  position: absolute; top: -.7rem; right: -.45rem; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0;
+  border: 0; border-radius: 50%; background: var(--ink); color: var(--bg); box-shadow: 0 0 0 2px var(--bg), var(--lift);
+  transition: transform .18s cubic-bezier(.3, 1.6, .5, 1);
+}
+.otp-x:hover { transform: scale(1.12) rotate(90deg); }
+.otp-x:active { transform: scale(.85); }
+.otp-x svg { width: 1rem; height: 1rem; }
+@keyframes otpIn { from { opacity: 0; transform: translateY(1.6rem) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes otpBob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-.18rem) rotate(3deg); } }
+body.has-otp .app { padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
