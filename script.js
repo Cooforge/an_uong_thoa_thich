@@ -271,7 +271,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
 
   var PAYMENTS = [
     { id: 'cod',       name: 'Thanh toán khi nhận hàng', sub: 'Trả tiền mặt cho shipper',      c: '#00a85a', ic: 'cash' },
-    { id: 'visa',      name: 'Thẻ Visa / Mastercard',    sub: 'Mô phỏng — không nhập số thẻ',  c: '#1a1f71', ic: 'card' },
+    { id: 'visa',      name: 'Thẻ Visa / Mastercard',    sub: 'Mô phỏng — không dùng số thẻ thật', c: '#1a1f71', ic: 'card' },
     /* Đã bỏ khỏi màn Thanh toán (hide). Giữ lại chỉ để đơn hàng cũ vẫn hiện đúng tên phương thức. */
     { id: 'momo',      name: 'Ví MoMo',                  hide: true },
     { id: 'zalopay',   name: 'ZaloPay',                  hide: true },
@@ -281,7 +281,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     { id: 'bank',      name: 'Chuyển khoản ngân hàng',   hide: true }
   ];
   /* thẻ mô phỏng hiển thị khi chọn Visa / Mastercard (số giả, không phải thẻ thật) */
-  var CARD_G = ['9494', '9494', '9494', '9494'];
+  var CARD_DEF = '9494949494949494';
 
 
   /* ==========================================================================
@@ -1615,7 +1615,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   /* ==========================================================================
      11. TRẠNG THÁI GIAO DIỆN (không cần lưu) + CÁC KHỐI HTML DÙNG CHUNG
      ========================================================================== */
-  var ui = { open: {}, q: '', tab: 'run', detail: null, nav: 'init', qrOpen: false, still: false, cardShow: false };
+  var ui = { open: {}, q: '', tab: 'run', detail: null, nav: 'init', qrOpen: false, still: false, cardEdit: false, cardDraft: '', cardNo: CARD_DEF };
   var appEl = $('#app');
 
   function cartBtn() {
@@ -1893,35 +1893,57 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function payBadge(p) {
     return '<span class="pm" style="background:' + p.c + '">' + (p.ic ? ic(p.ic) : esc(p.t)) + '</span>';
   }
-  /* ---- thẻ mô phỏng: số bị che bớt, bấm "Thay đổi" để xem đầy đủ ---- */
-  function cardNumHtml(show, anim) {
-    var g = CARD_G, t = show ? g : [g[0], g[1].slice(0, 2) + '**', '****', g[3]];
-    return t.map(function (x, i) { return '<span class="vc-g' + (anim && show && (i === 1 || i === 2) ? ' pop' : '') + '">' + x + '</span>'; }).join(' ');   /* có dấu cách thật giữa các nhóm: đọc/sao chép ra "9494 9494 …" */
+  /* ---- thẻ: bên ngoài luôn che số; bấm "Thay đổi" mới hiện đủ để sửa (tự cắt nhóm 4 số) ---- */
+  function cardFmt(d) { return d.replace(/(\d{4})(?=\d)/g, '$1 '); }
+  function cardMaskHtml(d) {
+    var g = [d.slice(0, 4), d.slice(4, 8), d.slice(8, 12), d.slice(12, 16)], t = [g[0], g[1].slice(0, 2) + '**', '****', g[3]];
+    return t.map(function (x) { return '<span class="vc-g">' + x + '</span>'; }).join(' ');   /* dấu cách thật: đọc/sao chép ra "9494 94** **** 9494" */
+  }
+  function cardInner() {
+    var chip = '<span class="vc-chip" aria-hidden="true"></span>';
+    if (ui.cardEdit) {
+      return '<div class="vc-top">' + chip + '</div>' +
+        '<input id="vc-in" class="vc-in" type="text" inputmode="numeric" pattern="[0-9 ]*" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="19" placeholder="XXXX XXXX XXXX XXXX" aria-label="Số thẻ" aria-describedby="vc-msg" value="' + cardFmt(ui.cardDraft) + '">' +
+        '<p class="vc-msg" id="vc-msg" role="alert"></p>' +
+        '<div class="vc-act"><button type="button" class="vc-chg vc-ghost" data-act="card-cancel">Hủy</button><button type="button" class="vc-chg" data-act="card-save">Lưu</button></div>';
+    }
+    return '<div class="vc-top">' + chip + '<button type="button" class="vc-chg" id="vc-btn" data-act="card-edit" aria-label="Thay đổi số thẻ">Thay đổi</button></div>' +
+      '<p class="vc-num" id="vc-num">' + cardMaskHtml(ui.cardNo) + '</p>';
   }
   function cardBox() {
-    var on = S.pay === 'visa', sh = !!ui.cardShow;
-    return '<div class="cardbox' + (on ? ' open' : '') + '" id="cardbox"' + (on ? '' : ' inert aria-hidden="true"') + '><div class="cardbox-in"><div class="vcard">' +
-      '<div class="vc-top"><span class="vc-chip" aria-hidden="true"></span><span class="vc-tag">Thẻ mô phỏng</span></div>' +
-      '<p class="vc-num" id="vc-num" aria-live="polite">' + cardNumHtml(sh, false) + '</p>' +
-      '<div class="vc-bot"><span class="vc-lbl" id="vc-lbl">' + (sh ? 'Số thẻ đầy đủ' : 'Số thẻ đã ẩn bớt') + '</span>' +
-      '<button type="button" class="vc-chg" id="vc-btn" data-act="card-reveal" aria-pressed="' + sh + '" aria-label="' + (sh ? 'Ẩn bớt số thẻ' : 'Thay đổi: hiện đầy đủ số thẻ') + '">' + (sh ? 'Ẩn số' : 'Thay đổi') + '</button></div>' +
-      '</div></div></div>';
+    var on = S.pay === 'visa';
+    return '<div class="cardbox' + (on ? ' open' : '') + '" id="cardbox"' + (on ? '' : ' inert aria-hidden="true"') + '><div class="cardbox-in"><div class="vcard" id="vcard" role="group" aria-label="Số thẻ">' + cardInner() + '</div></div></div>';
   }
-  function paintCard(anim) {
-    var n = $('#vc-num'), b = $('#vc-btn'), l = $('#vc-lbl'), sh = !!ui.cardShow;
-    if (!n || !b) return;
-    n.innerHTML = cardNumHtml(sh, anim);
-    b.textContent = sh ? 'Ẩn số' : 'Thay đổi';
-    b.setAttribute('aria-pressed', String(sh));
-    b.setAttribute('aria-label', sh ? 'Ẩn bớt số thẻ' : 'Thay đổi: hiện đầy đủ số thẻ');
-    if (l) l.textContent = sh ? 'Số thẻ đầy đủ' : 'Số thẻ đã ẩn bớt';
+  function paintCard(focus, anim) {
+    var v = $('#vcard'), el;
+    if (!v) return;
+    v.innerHTML = cardInner();
+    el = $('#vc-in') || $('#vc-num');
+    if (anim && el) el.classList.add('pop');
+    if (focus) {
+      var f = $('#vc-in') || $('#vc-btn');
+      if (f) { try { f.focus({ preventScroll: true }); if (f.id === 'vc-in') f.setSelectionRange(f.value.length, f.value.length); } catch (x) {} }
+    }
+  }
+  function cardTyped(e) {
+    var el = e.target, raw = el.value, pos = el.selectionStart == null ? raw.length : el.selectionStart,
+        before = raw.slice(0, pos).replace(/\D/g, '').length, d = raw.replace(/\D/g, ''), m = $('#vc-msg'), f, np = 0, n = 0;
+    /* xóa lùi qua dấu cách: chỉ mất dấu cách → xóa luôn chữ số đứng trước */
+    if (e.inputType === 'deleteContentBackward' && d.length === (ui.cardDraft || '').length && before > 0) { d = d.slice(0, before - 1) + d.slice(before); before--; }
+    d = d.slice(0, 16);
+    if (before > d.length) before = d.length;
+    f = cardFmt(d); el.value = f;
+    while (np < f.length && n < before) { if (f.charAt(np) !== ' ') n++; np++; }
+    try { el.setSelectionRange(np, np); } catch (x) {}
+    ui.cardDraft = d;
+    if (el.hasAttribute('aria-invalid')) { el.removeAttribute('aria-invalid'); if (m) m.textContent = ''; }
   }
   function syncCardBox() {
     var bx = $('#cardbox'), on = S.pay === 'visa';
     if (!bx) return;
     bx.classList.toggle('open', on);
     if (on) { bx.removeAttribute('inert'); bx.removeAttribute('aria-hidden'); } else { bx.setAttribute('inert', ''); bx.setAttribute('aria-hidden', 'true'); }
-    if (!on && ui.cardShow) { ui.cardShow = false; paintCard(false); }   /* đổi sang cách khác → che số lại */
+    if (!on && ui.cardEdit) { ui.cardEdit = false; ui.cardDraft = ''; paintCard(false, false); }   /* đổi sang cách khác → bỏ sửa dở */
   }
   function couponBox(cp, disc) {
     var body;
@@ -1947,7 +1969,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="box"><h2>' + ic('bag') + 'Món đã chọn</h2>' + items.map(liRow).join('') + '</div>' +
       couponBox(cp, disc) +
       '<div class="box"><h2>' + ic('card') + 'Phương thức thanh toán</h2><div class="pay-list" role="radiogroup" aria-label="Phương thức thanh toán">' + pays + '</div>' + cardBox() +
-      '<p class="note" style="margin-top:.8rem">' + ic('info') + '<span>Đây là website giả lập: không có giao dịch thật và không cần nhập thông tin thẻ.</span></p></div></div>' +
+      '<p class="note" style="margin-top:.8rem">' + ic('info') + '<span>Đây là website giả lập: không có giao dịch thật, vui lòng không nhập số thẻ thật.</span></p></div></div>' +
       '<aside class="box sum-box"><h2>' + ic('receipt') + 'Tóm tắt</h2>' +
       '<div class="total-line"><span>Tạm tính (' + qtyOf(items) + ' món)</span><span>' + money(total) + '</span></div>' +
       (disc ? '<div class="total-line" style="margin-top:.3rem"><span>Mã giảm giá (' + esc(cp) + ')</span><span style="color:var(--ok)">−' + money(disc) + '</span></div>' : '') +
@@ -3781,7 +3803,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function render() {
     stopTrack(); bnDestroy();
     var r = parseRoute(), html = '';
-    if (r.name !== 'checkout') ui.cardShow = false;     /* rời trang Thanh toán → số thẻ luôn bị che lại */
+    if (r.name !== 'checkout') { ui.cardEdit = false; ui.cardDraft = ''; }     /* rời trang Thanh toán → bỏ sửa dở, số thẻ luôn bị che */
     try {
       if (r.name === 'dish' && !DISH_BY_ID[r.arg]) { replaceTo('#/'); return; }
       if (r.name === 'cat' && !CATS[r.arg]) { replaceTo('#/'); return; }
@@ -4013,7 +4035,18 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     },
 
     pay: function (el) { S.pay = el.dataset.v; save(); markActive(el); syncCardBox(); },
-    'card-reveal': function () { ui.cardShow = !ui.cardShow; paintCard(true); sfx(ui.cardShow ? 'ok' : 'tick'); },
+    'card-edit': function () { ui.cardEdit = true; ui.cardDraft = ui.cardNo; paintCard(true, true); sfx('tick'); },
+    'card-cancel': function () { ui.cardEdit = false; ui.cardDraft = ''; paintCard(true, false); },
+    'card-save': function () {
+      var d = ui.cardDraft || '', m = $('#vc-msg'), inp = $('#vc-in');
+      if (d.length < 16) {
+        if (m) m.textContent = d.length ? 'Nhập đủ 16 số (đang có ' + d.length + ' số).' : 'Nhập số thẻ gồm 16 số.';
+        if (inp) { inp.setAttribute('aria-invalid', 'true'); inp.focus(); }
+        sfx('minus'); return;
+      }
+      ui.cardNo = d; ui.cardEdit = false; ui.cardDraft = '';
+      paintCard(true, true); sfx('ok');
+    },
     place: function () {
       var co = S.checkout;
       if (!co || !co.items.length) { go('#/cart'); return; }
@@ -4157,10 +4190,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         clearTimeout(ui.sqT);
         if (ui.q.trim()) ui.sqT = setTimeout(function () { taskEvent('search'); }, 900);
       } else if (e.target.id === 'sq') { ui.sh.q = e.target.value; updateShGrid(); }
+      else if (e.target.id === 'vc-in') cardTyped(e);
     });
     appEl.addEventListener('keydown', function (e) {
       if (e.target && e.target.id === 'q' && e.key === 'Enter') e.target.blur();
       if (e.target && e.target.id === 'cpn-in' && e.key === 'Enter') { e.preventDefault(); ACT['cpn-apply'](e.target); }
+      if (e.target && e.target.id === 'vc-in') {
+        if (e.key === 'Enter') { e.preventDefault(); ACT['card-save'](e.target); }
+        else if (e.key === 'Escape') { e.preventDefault(); ACT['card-cancel'](e.target); }
+      }
     });
     document.addEventListener('pointerdown', ripple, { passive: true });
     // âm lượng: chạm / bấm giữ nút − + (lặp lại khi giữ); trình duyệt chỉ cho phát tiếng sau khi người dùng chạm vào trang
