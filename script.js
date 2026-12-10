@@ -725,6 +725,13 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     try { window.localStorage.setItem(k, v); return true; } catch (e) { memStore[k] = v; return false; }
   }
 
+  /* ---- Mã giảm giá (nhận ở banner trang chủ, nhập ở bước Thanh toán) ---- */
+  var COUPON_CODE = 'AUT15';
+  var COUPONS = {};
+  COUPONS[COUPON_CODE] = { pct: 15, max: 15000 };
+  function couponOf(v) { var c = String(v || '').replace(/\s+/g, '').toUpperCase(); return COUPONS[c] ? c : ''; }
+  function couponDisc(total, code) { var c = COUPONS[code]; return c ? Math.min(Math.round(total * c.pct / 100), c.max) : 0; }
+
   function defaultState() {
     return {
       v: 1,
@@ -782,7 +789,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     }
     if (isObj(raw.checkout) && Array.isArray(raw.checkout.items)) {
       var ci = raw.checkout.items.map(sanitizeLine).filter(Boolean);
-      if (ci.length) s.checkout = { items: ci, from: raw.checkout.from || 'cart', draftId: raw.checkout.draftId || '' };
+      if (ci.length) s.checkout = { items: ci, from: raw.checkout.from || 'cart', draftId: raw.checkout.draftId || '', coupon: couponOf(raw.checkout.coupon) };
     }
     if (PAYMENTS.some(function (p) { return p.id === raw.pay; })) s.pay = raw.pay;
     if (raw.sort === 'asc' || raw.sort === 'desc') s.sort = raw.sort;
@@ -1339,7 +1346,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       var ot = optText(it);
       lines.push((i + 1) + '. ' + d.name + ' x' + it.qty + ' — ' + money(it.unit * it.qty) + (ot ? '\n   (' + ot + ')' : ''));
     });
-    lines.push('', 'Phương thức thanh toán: ' + payOf(o.pay).name, 'Tổng cộng: ' + money(o.sum));
+    lines.push('', 'Phương thức thanh toán: ' + payOf(o.pay).name, 'Phí giao hàng: Miễn phí (Free Ship toàn quốc)');
+    if (o.disc > 0) lines.push('Mã giảm giá ' + (o.code || '') + ': -' + money(o.disc));
+    lines.push('Tổng cộng: ' + money(o.sum));
     return lines.join('\n');
   }
 
@@ -1877,8 +1886,18 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function payBadge(p) {
     return '<span class="pm" style="background:' + p.c + '">' + (p.ic ? ic(p.ic) : esc(p.t)) + '</span>';
   }
+  function couponBox(cp, disc) {
+    if (cp) {
+      return '<div class="cpn cpn-on"><span class="cpn-ic">' + ic('receipt') + '</span><span class="cpn-t"><b>' + esc(cp) + '</b><small>' + (disc ? 'Giảm 15% · tiết kiệm ' + money(disc) : 'Đã áp dụng') + '</small></span>' +
+        '<button type="button" class="icon-btn cpn-x" data-act="cpn-off" aria-label="Gỡ mã giảm giá">' + ic('x') + '</button></div>';
+    }
+    return '<div class="cpn"><label class="cpn-l" for="cpn-in">' + ic('receipt') + 'Mã giảm giá</label>' +
+      '<div class="cpn-row"><input id="cpn-in" class="cpn-in" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="Dán mã, ví dụ ' + COUPON_CODE + '" aria-describedby="cpn-msg">' +
+      '<button type="button" class="btn btn-sm btn-yellow" data-act="cpn-apply">Áp dụng</button></div>' +
+      '<p class="cpn-msg" id="cpn-msg" role="status">Mã ' + COUPON_CODE + ' có ở banner trang chủ.</p></div>';
+  }
   function viewCheckout() {
-    var items = S.checkout.items, total = sumLines(items);
+    var items = S.checkout.items, total = sumLines(items), cp = couponOf(S.checkout.coupon), disc = couponDisc(total, cp);
     var pays = PAYMENTS.map(function (p) {
       var on = S.pay === p.id;
       return '<button type="button" class="opt round' + (on ? ' active' : '') + '" role="radio" aria-checked="' + on + '" data-act="pay" data-v="' + p.id + '">' +
@@ -1890,10 +1909,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="box"><h2>' + ic('card') + 'Phương thức thanh toán</h2><div class="pay-list" role="radiogroup" aria-label="Phương thức thanh toán">' + pays + '</div>' +
       '<p class="note" style="margin-top:.8rem">' + ic('info') + '<span>Đây là website giả lập: không có giao dịch thật và không cần nhập thông tin thẻ.</span></p></div></div>' +
       '<aside class="box sum-box"><h2>' + ic('receipt') + 'Tóm tắt</h2>' +
+      couponBox(cp, disc) +
       '<div class="total-line"><span>Tạm tính (' + qtyOf(items) + ' món)</span><span>' + money(total) + '</span></div>' +
-      '<div class="total-line" style="margin-top:.3rem"><span>Phí giao hàng</span><span style="color:var(--ok)">Miễn phí</span></div>' +
+      (disc ? '<div class="total-line" style="margin-top:.3rem"><span>Mã giảm giá (' + esc(cp) + ')</span><span style="color:var(--ok)">−' + money(disc) + '</span></div>' : '') +
+      '<div class="total-line" style="margin-top:.3rem"><span>Phí giao hàng <small class="fs-tag">Free Ship toàn quốc</small></span><span style="color:var(--ok)">Miễn phí</span></div>' +
       '<hr class="rule">' +
-      '<div class="grand"><span>Tổng cộng</span><span class="v">' + money(total) + '</span></div>' +
+      '<div class="grand"><span>Tổng cộng</span><span class="v">' + money(total - disc) + '</span></div>' +
       '<div class="actions" style="margin-top:1rem"><button type="button" class="btn btn-big btn-pink" data-act="place">' + ic('check') + '<span>Đặt hàng</span></button>' +
       '<button type="button" class="btn" data-act="draft-save">' + ic('file') + '<span>Lưu đơn nháp</span></button></div></aside></div></section>';
   }
@@ -2189,6 +2210,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="box"><h2>' + ic('bag') + 'Đơn hàng của bạn</h2>' + o.items.map(liRow).join('') +
       '<div class="total-line" style="margin-top:.6rem"><span>' + ic('pin', '') + ' Giao tới: <b>Nhà mình</b></span></div>' +
       '<div class="total-line"><span>Thanh toán: <b>' + esc(payOf(o.pay).name) + '</b></span></div>' +
+      (o.disc > 0 ? '<div class="total-line"><span>Mã giảm giá (' + esc(o.code || '') + ')</span><b style="color:var(--ok)">−' + money(o.disc) + '</b></div>' : '') +
+      '<div class="total-line"><span>Phí giao hàng: <b>Miễn phí</b> <small class="fs-tag">Free Ship toàn quốc</small></span></div>' +
       '<div class="grand" style="margin-top:.6rem"><span>Tổng cộng</span><span class="v">' + money(o.sum) + '</span></div></div>' +
       '<div class="actions"><button type="button" class="btn btn-violet" id="t-share" data-act="o-share" data-id="' + esc(o.id) + '"' + (done ? '' : ' hidden') + '>' + ic('share') + '<span>Chia sẻ</span></button>' +
       '<button type="button" class="btn btn-yellow" data-act="o-copy" data-id="' + esc(o.id) + '">' + ic('copy') + '<span>Sao chép đơn hàng</span></button>' +
@@ -3274,153 +3297,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
 
   var BN_VB = 'viewBox="0 0 560 440" preserveAspectRatio="xMidYMax meet"';
 
-  /* ---- 1. PHỞ BÒ HÀ NỘI ---- */
-  function bnArtPho(p) {
-    var cx = 268, cy = 226, rx = 198, ry = 60, d = 150, sx = cx, sy = cy + 5, ax = rx - 17, ay = ry - 11, i, inner, s;
-    bnSeed = 11;
-    inner = bnStrands(sx, sy, ax, ay, 34, 3.6, '#fff0cc', '#a8681f');
-    var bf = [[-92, 2, -14, .9], [-48, -12, 10, 1], [-6, -16, -4, 1.02], [38, -10, 14, 1], [80, 0, -10, .92], [-64, 16, 6, 1], [-14, 18, -8, 1.08], [40, 17, 8, 1], [8, 2, 5, 1.06]];
-    for (i = 0; i < bf.length; i++) {
-      inner += bnG(sx + bf[i][0], sy + bf[i][1], bf[i][2], bf[i][3],
-        '<ellipse cx="2" cy="3" rx="37" ry="15" fill="#000" opacity=".28" filter="' + bnU(p, 'b2') + '"/>' +
-        '<path d="M-36 0C-36-14-14-19 4-18C26-17 40-9 38 2C36 15 12 19-8 18C-27 17-36 13-36 0Z" fill="#8a3629"/>' +
-        '<path d="M-31 0C-31-11-12-15 3-14C22-13 33-7 31 2C29 12 10 15-6 14C-23 13-31 10-31 0Z" fill="' + bnU(p, 'bf') + '"/>' +
-        '<path d="M-20-2C-8-9 8-8 22-2M-14 5C-2 1 10 2 20 6" stroke="#ffe3da" stroke-width="2" fill="none" stroke-linecap="round" opacity=".75"/>' +
-        '<ellipse cx="-12" cy="-8" rx="11" ry="3" fill="#fff" opacity=".28"/>');
-    }
-    for (i = 0; i < 4; i++) inner += '<ellipse cx="' + (sx - 100 + i * 66) + '" cy="' + (sy + 4 + (i % 2) * 14) + '" rx="22" ry="7" fill="none" stroke="#fffaf0" stroke-width="3.4" opacity=".85" transform="rotate(' + (i * 12 - 14) + ' ' + (sx - 100 + i * 66) + ' ' + sy + ')"/>';
-    inner += bnScallions(sx, sy, ax, ay, 26);
-    inner += bnChiliRing(sx + 112, sy + 14, 6.5) + bnChiliRing(sx - 120, sy + 8, 5.5);
-    var ex = bnDefs(p, bnRad(p + 'sp', .4, .35, .8, bnStop(0, '#fbd27a') + bnStop(.6, '#e79b3d') + bnStop(1, '#b8651c')));
-    s = ex + bnSteam(p, [190, 262, 336], 168, 150);
-    s += bnBowl(p, { cx: cx, cy: cy, rx: rx, ry: ry, d: d, band: '#2457c9' }, inner);
-    s += bnChop(p, 318, 224, 530, 96, 15);
-    s += bnLeaf(p, 360, 262, -12, .86) + bnLeaf(p, 378, 276, 22, .78) + bnLeaf(p, 330, 270, -40, .7) + bnLeaf(p, 392, 246, -50, .62);
-    s += bnLime(p, 74, 372, -8, 1.15) + bnChili(112, 404, -12, 1.1);
-    s += bnLeaf(p, 40, 340, -62, .74) + bnLeaf(p, 64, 330, -30, .66);
-    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
-  }
-
-  /* ---- 2. BÚN BÒ HUẾ ---- */
-  function bnArtHue(p) {
-    var cx = 276, cy = 222, rx = 196, ry = 60, d = 150, sx = cx, sy = cy + 5, ax = rx - 17, ay = ry - 11, i, inner, s;
-    bnSeed = 23;
-    inner = bnStrands(sx, sy, ax, ay, 24, 5.6, '#fff6e2', '#a65a17');
-    var gio = [[-86, 4, -12], [64, 6, 10], [-30, 18, 4]];
-    for (i = 0; i < gio.length; i++) {
-      inner += bnG(sx + gio[i][0], sy + gio[i][1], gio[i][2], 1,
-        '<ellipse cx="2" cy="3" rx="34" ry="14" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
-        '<path d="M-34 0C-34-13-14-17 4-16C24-15 38-8 36 2C34 14 12 17-8 16C-26 15-34 12-34 0Z" fill="#7a3b22"/>' +
-        '<path d="M-29 0C-29-10-12-13 3-12C20-11 31-6 29 2C27 11 10 13-6 12C-22 11-29 9-29 0Z" fill="#f7d4b8"/>' +
-        '<path d="M-18-2C-6-8 8-6 20-1M-12 5C0 2 10 3 18 6" stroke="#fff3e6" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/>');
-    }
-    var bo = [[-40, -10, -8], [24, -12, 12], [96, 12, -16]];
-    for (i = 0; i < bo.length; i++) {
-      inner += bnG(sx + bo[i][0], sy + bo[i][1], bo[i][2], 1,
-        '<ellipse cx="2" cy="3" rx="32" ry="13" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
-        '<path d="M-32 0C-32-12-12-16 4-15C22-14 34-8 32 2C30 12 10 15-8 14C-24 13-32 11-32 0Z" fill="#5a2418"/>' +
-        '<path d="M-27 0C-27-9-10-12 3-11C18-10 27-6 26 2C24 9 8 12-6 11C-20 10-27 8-27 0Z" fill="#a54a36"/>' +
-        '<path d="M-16-1C-4-6 8-5 18-1" stroke="#e9a090" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>');
-    }
-    var cha = [[-112, -6], [112, -2]];
-    for (i = 0; i < cha.length; i++) inner += bnG(sx + cha[i][0], sy + cha[i][1], 0, 1,
-      '<ellipse cx="2" cy="3" rx="22" ry="9" fill="#000" opacity=".25" filter="' + bnU(p, 'b2') + '"/><ellipse rx="22" ry="10" fill="#d9a35d"/><ellipse cy="-1" rx="17" ry="7" fill="#f1cd8c"/><circle cx="-6" cy="-1" r="1.5" fill="#b8793a"/><circle cx="5" cy="1" r="1.5" fill="#b8793a"/><circle cx="-1" cy="-3" r="1.3" fill="#b8793a"/>');
-    for (i = 0; i < 4; i++) inner += '<ellipse cx="' + (sx - 70 + i * 54) + '" cy="' + (sy + 20 - (i % 2) * 8) + '" rx="20" ry="6" fill="none" stroke="#b64fa6" stroke-width="3.4" opacity=".92" transform="rotate(' + (i * 10 - 12) + ' ' + (sx - 70 + i * 54) + ' ' + sy + ')"/>';
-    for (i = 0; i < 16; i++) inner += '<ellipse cx="' + bnR(sx + (bnRnd() * 2 - 1) * ax * .85) + '" cy="' + bnR(sy + (bnRnd() * 2 - 1) * ay * .8) + '" rx="' + bnR(3 + bnRnd() * 3) + '" ry="' + bnR(1.8 + bnRnd() * 1.6) + '" fill="#ff5a1f" opacity=".85"/>';
-    inner += bnScallions(sx, sy, ax, ay, 20);
-    var ex = bnDefs(p, bnRad(p + 'sp', .4, .35, .8, bnStop(0, '#ff8a3a') + bnStop(.55, '#e5481a') + bnStop(1, '#a0220c')));
-    s = ex + bnSteam(p, [200, 272, 346], 172, 150);
-    /* đĩa rau sống phía sau-trái */
-    s += '<ellipse cx="108" cy="352" rx="92" ry="26" fill="#000" opacity=".28" filter="' + bnU(p, 'bl') + '" transform="translate(8 8)"/>' +
-      '<ellipse cx="108" cy="346" rx="92" ry="27" fill="' + bnU(p, 'pr') + '"/><ellipse cx="108" cy="347" rx="80" ry="21" fill="#eef2f9"/>';
-    for (i = 0; i < 26; i++) {
-      var ang = bnRnd() * 6.28, rr = Math.sqrt(bnRnd()) * 62, qx = 108 + Math.cos(ang) * rr, qy = 344 + Math.sin(ang) * rr * .26, pur = bnRnd() < .45;
-      s += '<path d="M' + bnR(qx) + ' ' + bnR(qy) + 'q' + bnR(8 + bnRnd() * 10) + ' ' + bnR(-10 - bnRnd() * 8) + ' ' + bnR(14 + bnRnd() * 10) + ' ' + bnR(-2 + bnRnd() * 4) + '" stroke="' + (pur ? '#c06ab8' : (bnRnd() < .5 ? '#7ccf54' : '#e9f3c9')) + '" stroke-width="3.4" fill="none" stroke-linecap="round"/>';
-    }
-    s += bnBowl(p, { cx: cx, cy: cy, rx: rx, ry: ry, d: d, band: '#5a2fc4' }, inner);
-    s += bnChop(p, 330, 232, 536, 104, 15);
-    s += bnLeaf(p, 372, 268, -10, .8) + bnLeaf(p, 396, 280, 24, .72) + bnLeaf(p, 346, 276, -42, .66);
-    s += bnLime(p, 466, 392, 10, 1.1) + bnChili(412, 414, 6, 1.05);
-    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
-  }
-
-  /* đĩa sứ bầu dục (nhìn chéo từ trên xuống) */
-  function bnPlate(p, cx, cy, rx, ry, band) {
-    return '<ellipse cx="' + cx + '" cy="' + (cy + 16) + '" rx="' + bnR(rx * 1.04) + '" ry="' + bnR(ry * 1.02) + '" fill="#000" opacity=".34" filter="' + bnU(p, 'bl') + '" transform="translate(14 8)"/>' +
-      '<ellipse cx="' + cx + '" cy="' + (cy + 9) + '" rx="' + rx + '" ry="' + ry + '" fill="#b9c5da"/>' +
-      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + bnU(p, 'pr') + '"/>' +
-      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + bnR(rx * .93) + '" ry="' + bnR(ry * .92) + '" fill="none" stroke="' + band + '" stroke-width="5"/>' +
-      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + bnR(rx * .93) + '" ry="' + bnR(ry * .92) + '" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="1 13" stroke-linecap="round"/>' +
-      '<ellipse cx="' + cx + '" cy="' + (cy + 2) + '" rx="' + bnR(rx * .82) + '" ry="' + bnR(ry * .8) + '" fill="#f5f8fc"/>' +
-      '<ellipse cx="' + cx + '" cy="' + (cy + 3) + '" rx="' + bnR(rx * .82) + '" ry="' + bnR(ry * .8) + '" fill="none" stroke="#c9d4e6" stroke-width="2.4"/>';
-  }
-
-  /* ---- 3. CƠM TẤM SÀI GÒN ---- */
-  function bnArtComTam(p) {
-    var s, i, x, y;
-    bnSeed = 31;
-    s = bnDefs(p,
-      bnRad(p + 'rc', .4, .3, .8, bnStop(0, '#ffffff') + bnStop(.7, '#f6f1e4') + bnStop(1, '#d9d0bb')) +
-      bnLin(p + 'sn', 0, 0, 1, 1, bnStop(0, '#d98a3c') + bnStop(.5, '#a8501c') + bnStop(1, '#6b2a0e')) +
-      bnRad(p + 'eg', .4, .35, .7, bnStop(0, '#ffe27a') + bnStop(1, '#f4a21f')) +
-      bnLin(p + 'ct', 0, 0, 0, 1, bnStop(0, '#f7d98a') + bnStop(1, '#c98f33')));
-    s += bnSteam(p, [210, 270, 330], 170, 120);
-    s += bnPlate(p, 284, 276, 252, 112, '#e8441f');
-    /* chả trứng hấp (phía sau) */
-    s += bnG(210, 224, -6, 1,
-      '<path d="M-74-6L66-14L82 30L-58 40Z" fill="#7d4a1d" transform="translate(4 8)" opacity=".5"/>' +
-      '<path d="M-74-8L66-16L82 22L-58 32Z" fill="url(#' + p + 'ct)"/>' +
-      '<path d="M-74-8L-58 32L-58 44L-74 6Z" fill="#a6702a"/><path d="M-58 32L82 22L82 34L-58 44Z" fill="#8c5a1f"/>' +
-      '<path d="M-66-2L70-10M-62 8L74 0M-58 18L78 10" stroke="#fff3c9" stroke-width="3" opacity=".6"/>' +
-      '<path d="M-40-10L-26 30M0-12L12 27M36-14L48 24" stroke="#e08d2b" stroke-width="2.4" opacity=".7"/>');
-    /* cơm */
-    s += '<ellipse cx="190" cy="298" rx="104" ry="46" fill="#000" opacity=".24" filter="' + bnU(p, 'b2') + '"/>' +
-      '<path d="M86 296C86 240 150 206 202 210C256 214 296 244 292 292C288 330 232 346 188 344C130 342 86 330 86 296Z" fill="' + bnU(p, 'rc') + '"/>';
-    for (i = 0; i < 90; i++) {
-      x = 100 + bnRnd() * 182; y = 218 + bnRnd() * 116;
-      if (Math.pow((x - 190) / 98, 2) + Math.pow((y - 280) / 62, 2) < .92) s += '<ellipse cx="' + bnR(x) + '" cy="' + bnR(y) + '" rx="3.6" ry="1.6" fill="#fff" stroke="#e1d9c4" stroke-width=".6" transform="rotate(' + Math.round(bnRnd() * 180) + ' ' + bnR(x) + ' ' + bnR(y) + ')"/>';
-    }
-    s += '<path d="M118 262C140 238 190 226 236 236" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".7" filter="' + bnU(p, 'b2') + '"/>';
-    /* mỡ hành */
-    for (i = 0; i < 26; i++) {
-      x = 120 + bnRnd() * 140; y = 232 + bnRnd() * 70;
-      if (Math.pow((x - 190) / 84, 2) + Math.pow((y - 268) / 44, 2) < 1) s += '<ellipse cx="' + bnR(x) + '" cy="' + bnR(y) + '" rx="4.6" ry="2.4" fill="#37b34f"/><ellipse cx="' + bnR(x) + '" cy="' + bnR(y - .5) + '" rx="2.2" ry="1" fill="#d5f59a"/>';
-    }
-    /* bì */
-    s += '<g transform="translate(280 332)" fill="none" stroke-linecap="round">';
-    for (i = 0; i < 22; i++) s += '<path d="M' + bnR(-28 + bnRnd() * 56) + ' ' + bnR(-12 + bnRnd() * 24) + 'q' + bnR(-10 + bnRnd() * 20) + ' ' + bnR(-8 + bnRnd() * 16) + ' ' + bnR(-14 + bnRnd() * 28) + ' ' + bnR(-6 + bnRnd() * 12) + '" stroke="' + (i % 3 ? '#f1d9a6' : '#d9b36d') + '" stroke-width="3.6"/>';
-    s += '</g>';
-    /* sườn nướng */
-    s += bnG(378, 280, -14, 1,
-      '<ellipse cx="6" cy="40" rx="118" ry="24" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
-      '<path d="M-112 8C-116-36-60-58 0-58C60-58 118-36 116 6C114 46 60 62 0 62C-60 62-108 44-112 8Z" fill="#5b230c"/>' +
-      '<path d="M-106 4C-110-32-58-52 0-52C58-52 110-32 108 4C106 40 58 54 0 54C-58 54-102 38-106 4Z" fill="' + bnU(p, 'sn') + '"/>' +
-      '<path d="M-92-10C-60-40 20-46 80-30" stroke="#ffd29a" stroke-width="9" stroke-linecap="round" fill="none" opacity=".55" filter="' + bnU(p, 'b2') + '"/>' +
-      '<g stroke="#2a0e04" stroke-width="7" stroke-linecap="round" opacity=".7"><path d="M-70-20L-54 30M-34-30L-18 40M2-34L18 42M38-30L52 36M72-18L84 24"/></g>' +
-      '<g stroke="#ffb46a" stroke-width="2" stroke-linecap="round" opacity=".6"><path d="M-84-4L-70 22M-52-14L-40 38M-16-18L-4 40M20-16L32 38M54-12L66 30"/></g>' +
-      '<ellipse cx="-96" cy="6" rx="14" ry="10" fill="#f7ecd4" stroke="#d9c9a4" stroke-width="2"/><ellipse cx="-97" cy="5" rx="6" ry="4" fill="#fff"/>' +
-      '<circle cx="-14" cy="-28" r="3" fill="#ffe0b4" opacity=".8"/><circle cx="40" cy="-22" r="2.4" fill="#ffe0b4" opacity=".8"/><circle cx="64" cy="10" r="2.6" fill="#ffe0b4" opacity=".8"/>');
-    /* trứng ốp la */
-    s += bnG(418, 340, 8, 1,
-      '<ellipse cx="3" cy="8" rx="46" ry="19" fill="#000" opacity=".25" filter="' + bnU(p, 'b2') + '"/>' +
-      '<path d="M-46 0C-48-14-24-20-6-18C14-22 44-14 46 2C48 16 22 22 2 20C-20 24-44 14-46 0Z" fill="#fff"/>' +
-      '<path d="M-46 0C-48-14-24-20-6-18C14-22 44-14 46 2" stroke="#e8e2d2" stroke-width="2" fill="none"/>' +
-      '<ellipse cx="2" cy="0" rx="17" ry="12" fill="' + bnU(p, 'eg') + '"/><ellipse cx="-4" cy="-4" rx="6" ry="3.6" fill="#fff" opacity=".7"/>');
-    /* dưa leo + cà chua */
-    for (i = 0; i < 4; i++) s += bnG(110 + i * 26, 366 + (i % 2) * 6, 0, 1,
-      '<ellipse cx="2" cy="4" rx="16" ry="9" fill="#000" opacity=".22" filter="' + bnU(p, 'b2') + '"/><ellipse rx="16" ry="10" fill="#1f9a40"/><ellipse rx="12.5" ry="7.4" fill="#d9f0a6"/><ellipse rx="8" ry="4.6" fill="#b7de78"/><circle cx="-3" cy="-1" r="1.2" fill="#fff"/><circle cx="3" cy="1" r="1.2" fill="#fff"/>');
-    for (i = 0; i < 3; i++) s += bnG(236 + i * 30, 376 - (i % 2) * 4, 0, 1,
-      '<ellipse cx="2" cy="4" rx="17" ry="10" fill="#000" opacity=".22" filter="' + bnU(p, 'b2') + '"/><ellipse rx="17" ry="11" fill="#d8261b"/><ellipse rx="12.5" ry="7.4" fill="#ff6a50"/><path d="M-9 0H9M0-6V6" stroke="#ffd0c2" stroke-width="1.6"/>');
-    /* chén nước mắm */
-    s += bnG(500, 372, 0, 1,
-      '<ellipse cx="4" cy="22" rx="42" ry="12" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
-      '<path d="M-40-4C-38 20-24 30 0 30C24 30 38 20 40-4Z" fill="' + bnU(p, 'pb') + '"/><path d="M-30 12C-12 20 12 20 30 12" stroke="#2457c9" stroke-width="5" fill="none"/>' +
-      '<ellipse cx="0" cy="-4" rx="40" ry="13" fill="' + bnU(p, 'pr') + '"/><ellipse cx="0" cy="-3" rx="33" ry="9.4" fill="#d98a2b"/><ellipse cx="-6" cy="-5" rx="14" ry="3.4" fill="#ffd27a" opacity=".7"/>' +
-      '<circle cx="12" cy="-3" r="3" fill="#ee3a2c"/><circle cx="-14" cy="-2" r="2" fill="#fff0c4"/>');
-    s += bnLeaf(p, 54, 340, -58, .8) + bnLeaf(p, 76, 330, -26, .7);
-    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
-  }
-
   /* ---- 4. ƯU ĐÃI · VOUCHER ---- */
   function bnCoin(p, x, y, r, rot) {
     return bnG(x, y, rot || 0, 1,
@@ -3472,100 +3348,104 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
   }
 
-  /* ---- 5. GỎI CUỐN TÔM THỊT ---- */
-  function bnRoll(p, x, y, rot, len) {
-    var h = 31, i, s = '', sx;
-    s += '<ellipse cx="6" cy="' + (h + 8) + '" rx="' + (len / 2 + 6) + '" ry="12" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>';
-    s += '<rect x="' + (-len / 2) + '" y="' + (-h) + '" width="' + len + '" height="' + (h * 2) + '" rx="' + h + '" fill="' + bnU(p, 'rp') + '"/>';
-    /* nhân thấy qua lớp bánh tráng */
-    s += '<clipPath id="' + p + 'rc' + x + '"><rect x="' + (-len / 2 + 4) + '" y="' + (-h + 3) + '" width="' + (len - 8) + '" height="' + (h * 2 - 6) + '" rx="' + (h - 4) + '"/></clipPath><g clip-path="' + bnU(p, 'rc' + x) + '">';
-    s += '<rect x="' + (-len / 2) + '" y="-30" width="' + len + '" height="22" fill="#7ccf54" opacity=".78"/>';
-    s += '<rect x="' + (-len / 2) + '" y="14" width="' + len + '" height="16" fill="#d8f3a2" opacity=".7"/>';
-    for (i = 0; i < 4; i++) {
-      sx = -len / 2 + 46 + i * ((len - 100) / 3);
-      s += '<path d="M' + bnR(sx - 24) + ' 12C' + bnR(sx - 22) + '-10 ' + bnR(sx + 20) + '-12 ' + bnR(sx + 26) + ' 10C' + bnR(sx + 14) + ' 4 ' + bnR(sx - 12) + ' 4 ' + bnR(sx - 24) + ' 12Z" fill="#ff8a5c"/>' +
-        '<path d="M' + bnR(sx - 20) + ' 6C' + bnR(sx - 4) + '-4 ' + bnR(sx + 12) + '-3 ' + bnR(sx + 22) + ' 7" stroke="#ffd0b0" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-        '<path d="M' + bnR(sx - 10) + ' 0V8M' + bnR(sx + 4) + '-2V8" stroke="#e0582c" stroke-width="1.6" opacity=".7"/>';
-    }
-    s += '<path d="M' + (-len / 2) + ' 2H' + (len / 2) + '" stroke="#fff" stroke-width="2" stroke-dasharray="14 9" opacity=".5"/>';
-    s += '</g>';
-    s += '<rect x="' + (-len / 2) + '" y="' + (-h) + '" width="' + len + '" height="' + (h * 2) + '" rx="' + h + '" fill="' + bnU(p, 'rt') + '"/>';
-    s += '<path d="M' + (-len / 2 + 36) + ' ' + (-h + 7) + 'H' + (len / 2 - 40) + '" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".7" filter="' + bnU(p, 'b2') + '"/>';
-    /* đầu cuộn: bún + rau */
-    s += '<ellipse cx="' + (-len / 2 + 6) + '" cy="0" rx="12" ry="' + (h - 2) + '" fill="#fffdf4" stroke="#e5dcc4" stroke-width="2"/>';
-    for (i = 0; i < 5; i++) s += '<path d="M' + (-len / 2 + 6) + ' ' + (-20 + i * 9) + 'c4-4 8 4 10 0" stroke="#e2d6b8" stroke-width="1.6" fill="none"/>';
-    s += '<ellipse cx="' + (-len / 2 + 8) + '" cy="-14" rx="6" ry="9" fill="#6ec44a"/>';
-    /* hẹ thò ra đầu bên kia */
-    s += '<g stroke="#5fb83c" stroke-width="5" stroke-linecap="round" fill="none"><path d="M' + (len / 2 - 8) + ' -4C' + (len / 2 + 22) + ' -10 ' + (len / 2 + 40) + ' -26 ' + (len / 2 + 52) + ' -30"/><path d="M' + (len / 2 - 8) + ' 4C' + (len / 2 + 20) + ' 6 ' + (len / 2 + 40) + ' 2 ' + (len / 2 + 56) + ' -4"/></g>';
-    return bnG(x, y, rot, 1, s);
-  }
-  function bnArtGoiCuon(p) {
-    var s, i, x, y;
-    bnSeed = 53;
-    s = bnDefs(p,
-      bnLin(p + 'rp', 0, 0, 0, 1, bnStop(0, '#fffdf6') + bnStop(.5, '#f1efe3') + bnStop(1, '#cdc8b0')) +
-      bnLin(p + 'rt', 0, 0, 0, 1, bnStop(0, '#ffffff', .5) + bnStop(.4, '#ffffff', .12) + bnStop(.75, '#f0eee0', .12) + bnStop(1, '#8c876c', .5)) +
-      bnLin(p + 'bn', 0, 0, 1, 1, bnStop(0, '#6ccb55') + bnStop(1, '#14803a')));
-    /* lá chuối làm nền */
-    s += '<ellipse cx="270" cy="372" rx="262" ry="64" fill="#000" opacity=".28" filter="' + bnU(p, 'bl') + '" transform="translate(10 10)"/>' +
-      '<path d="M8 330C8 270 120 236 280 236C440 236 552 270 552 330C552 392 440 424 280 424C120 424 8 392 8 330Z" fill="' + bnU(p, 'bn') + '"/>' +
-      '<path d="M20 330C20 276 130 246 280 246" stroke="#b9f08a" stroke-width="6" fill="none" opacity=".55" stroke-linecap="round" filter="' + bnU(p, 'b2') + '"/>' +
-      '<path d="M30 332H530" stroke="#0d6a30" stroke-width="3" opacity=".5"/>' +
-      '<g stroke="#0d6a30" stroke-width="1.6" opacity=".35"><path d="M70 332L120 270M130 332L186 256M200 332L250 250M280 332V244M360 332L310 250M430 332L376 256M490 332L440 272M70 332L124 396M130 332L190 410M200 332L252 416M360 332L308 416M430 332L370 412M490 332L436 392"/></g>';
-    s += bnLeaf(p, 28, 230, -34, 1.1) + bnLeaf(p, 62, 214, -66, .9);
-    s += bnRoll(p, 268, 252, -8, 292) + bnRoll(p, 292, 312, 4, 304) + bnRoll(p, 262, 372, -4, 296);
-    /* chén tương */
-    s += bnG(484, 162, 0, 1,
-      '<ellipse cx="6" cy="64" rx="62" ry="14" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
-      '<path d="M-58 0C-56 44-38 62 0 62C38 62 56 44 58 0Z" fill="' + bnU(p, 'pb') + '"/><path d="M-44 36C-20 50 20 50 44 36" stroke="#d63a2a" stroke-width="6" fill="none"/>' +
-      '<ellipse cx="0" cy="0" rx="58" ry="19" fill="' + bnU(p, 'pr') + '"/><ellipse cx="0" cy="1" rx="49" ry="14" fill="#8e3b1a"/><ellipse cx="-8" cy="-2" rx="22" ry="4.6" fill="#d98a52" opacity=".6"/>');
-    for (i = 0; i < 12; i++) { x = -36 + bnRnd() * 72; y = -8 + bnRnd() * 16; s += '<ellipse cx="' + (484 + bnR(x)) + '" cy="' + (162 + bnR(y)) + '" rx="3.2" ry="2.2" fill="' + (i % 3 ? '#e8c27a' : '#ffe9b3') + '"/>'; }
-    s += '<circle cx="506" cy="160" r="3.4" fill="#ee3a2c"/>';
-    s += bnChili(430, 246, -20, .9) + bnLime(p, 80, 128, -10, 1.0);
-    s += bnLeaf(p, 396, 148, -30, .7) + bnLeaf(p, 410, 136, -62, .64);
+  /* ---- 1. MÃ GIẢM GIÁ ---- */
+  function bnArtCoupon(p) {
+    var s, i, x, y, inner, cx = 140, cy = 340, rx = 104, ry = 32, d = 80, star = '';
+    bnSeed = 83;
+    inner = bnStrands(cx, cy + 5, rx - 20, ry - 12, 14, 3, '#fff0cc', '#a8681f');
+    for (i = 0; i < 3; i++) inner += bnG(cx - 34 + i * 34, cy + 2 + (i % 2) * 5, i * 9 - 9, 1, '<ellipse rx="17" ry="7" fill="#8a3629"/><ellipse cx="-1" cy="-1" rx="13.5" ry="5" fill="' + bnU(p, 'bf') + '"/>');
+    inner += bnScallions(cx, cy + 5, rx - 20, ry - 12, 9);
+    for (i = 0; i < 20; i++) { var a = i * Math.PI / 10; star += (i ? 'L' : 'M') + bnR(Math.cos(a) * (i % 2 ? 56 : 70)) + ' ' + bnR(Math.sin(a) * (i % 2 ? 56 : 70)); }
+    s = bnDefs(p, bnRad(p + 'sp', .4, .35, .8, bnStop(0, '#fbd27a') + bnStop(.6, '#e79b3d') + bnStop(1, '#b8651c')) +
+      bnLin(p + 'tk', 0, 0, 1, 1, bnStop(0, '#ffffff') + bnStop(.55, '#fff3dc') + bnStop(1, '#ffd9a6')) +
+      bnLin(p + 'bg', 0, 0, 1, 1, bnStop(0, '#ff6a3d') + bnStop(1, '#c4160f')) +
+      bnRad(p + 'gd', .35, .3, .85, bnStop(0, '#fff3a6') + bnStop(.55, '#ffc928') + bnStop(1, '#e08a0c')));
+    var tk = 'M-176-86H176V-28A22 22 0 0 0 176 28V86H-176V28A22 22 0 0 0-176-28Z';
+    s += bnG(292, 178, -7, 1,
+      '<path d="' + tk + '" fill="#000" opacity=".32" filter="' + bnU(p, 'bl') + '" transform="translate(12 24)"/>' +
+      '<path d="' + tk + '" fill="#d98f6a" transform="translate(0 7)"/>' +
+      '<path d="' + tk + '" fill="' + bnU(p, 'tk') + '"/>' +
+      '<path d="M-176-86H176V-52H-176Z" fill="' + bnU(p, 'bg') + '"/><path d="M-176-52H176" stroke="#fff" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".9"/>' +
+      '<path d="M-160-72H160V-24A12 12 0 0 0 160 24V72H-160V24A12 12 0 0 0-160-24Z" fill="none" stroke="#e8441f" stroke-width="2" stroke-dasharray="9 7" stroke-linecap="round" opacity=".55"/>' +
+      '<path d="M-168-78C-110-90-30-92 60-84" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".6" filter="' + bnU(p, 'b2') + '"/>' +
+      '<text x="0" y="-60" text-anchor="middle" class="bn-vs" font-size="17" fill="#fff">MÃ GIẢM GIÁ</text>' +
+      '<text x="0" y="16" text-anchor="middle" class="bn-vt" font-size="64" fill="#c8230e">GIẢM 15%</text>' +
+      '<rect x="-70" y="30" width="140" height="36" rx="10" fill="#fff" stroke="#e8441f" stroke-width="2.4" stroke-dasharray="7 5"/>' +
+      '<text x="0" y="56" text-anchor="middle" class="bn-vs" font-size="23" fill="#7a2a08" letter-spacing="4">AUT15</text>');
+    /* huy hiệu hình sao răng cưa */
+    s += bnG(470, 108, 8, 1,
+      '<circle cy="16" r="64" fill="#000" opacity=".28" filter="' + bnU(p, 'bl') + '"/>' +
+      '<path d="' + star + 'Z" fill="#a8180c" transform="translate(0 6)"/><path d="' + star + 'Z" fill="' + bnU(p, 'gd') + '"/>' +
+      '<circle r="46" fill="#e8441f"/><circle r="46" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".9"/>' +
+      '<text y="9" text-anchor="middle" class="bn-vt" font-size="30" fill="#fff">-15%</text>' +
+      '<path d="M-52-12A52 52 0 0 1-16-50" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".6"/>');
+    s += bnBowl(p, { cx: cx, cy: cy, rx: rx, ry: ry, d: d, band: '#e0261a' }, inner);
+    s += bnChop(p, 200, 330, 330, 262, 11);
+    s += bnLeaf(p, 238, 360, -12, .7) + bnLeaf(p, 252, 372, 20, .62) + bnLime(p, 380, 390, -6, 1.1) + bnChili(420, 410, 6, 1.0) + bnLeaf(p, 330, 350, -48, .62);
+    s += bnCoin(p, 480, 340, 32, 10) + bnCoin(p, 524, 392, 24, -12);
+    for (i = 0; i < 14; i++) { x = Math.round(14 + bnRnd() * 530); y = Math.round(14 + bnRnd() * 120); s += '<circle cx="' + x + '" cy="' + y + '" r="' + bnR(3 + bnRnd() * 3.4) + '" fill="' + ['#fff0a8', '#ffd0b0', '#fff', '#ffe27a'][i % 4] + '" opacity=".9"/>'; }
     return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
   }
 
-  /* ---- 6. BÚN CHẢ HÀ NỘI ---- */
-  function bnArtBunCha(p) {
-    var s, i, x, y, inner, cha, nem;
-    bnSeed = 67;
-    /* nước chấm + chả nướng trong bát */
-    var cx = 392, cy = 232, rx = 150, ry = 46, d = 112, sx = cx, sy = cy + 5, ax = rx - 14, ay = ry - 9;
-    inner = '';
-    for (i = 0; i < 14; i++) inner += '<ellipse cx="' + bnR(sx + (bnRnd() * 2 - 1) * ax * .8) + '" cy="' + bnR(sy + (bnRnd() * 2 - 1) * ay * .7) + '" rx="' + bnR(10 + bnRnd() * 8) + '" ry="' + bnR(3 + bnRnd() * 2) + '" fill="#ffd7a1" opacity=".75" transform="rotate(' + Math.round(bnRnd() * 60 - 30) + ' ' + sx + ' ' + sy + ')"/>';
-    cha = [[-78, -4], [-22, 8], [34, -6], [86, 6], [8, -10]];
-    for (i = 0; i < cha.length; i++) inner += bnG(sx + cha[i][0], sy + cha[i][1], 0, 1,
-      '<ellipse cx="2" cy="3" rx="27" ry="12" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/><ellipse rx="27" ry="12.5" fill="#4a2410"/><ellipse cy="-1" rx="23" ry="10" fill="#8c4a22"/><ellipse cy="-2" rx="17" ry="6.6" fill="#b8693a"/>' +
-      '<circle cx="-9" cy="-1" r="2" fill="#2a1206"/><circle cx="5" cy="2" r="2.2" fill="#2a1206"/><circle cx="12" cy="-3" r="1.6" fill="#2a1206"/><ellipse cx="-8" cy="-6" rx="8" ry="2" fill="#ffd6a6" opacity=".5"/>');
-    inner += bnChiliRing(sx - 120, sy + 12, 5.5) + bnChiliRing(sx + 118, sy - 8, 5) + '<circle cx="' + (sx - 50) + '" cy="' + (sy + 20) + '" r="4.4" fill="#fff6dc"/><circle cx="' + (sx + 60) + '" cy="' + (sy + 18) + '" r="4" fill="#fff6dc"/>';
-    s = bnDefs(p, bnRad(p + 'sp', .4, .35, .85, bnStop(0, '#f6c768') + bnStop(.6, '#dc9331') + bnStop(1, '#a8601a')) +
-      bnLin(p + 'nm', 0, 0, 0, 1, bnStop(0, '#fbd176') + bnStop(.5, '#d98a2b') + bnStop(1, '#94500f')));
-    s += bnSteam(p, [330, 392, 454], 172, 120);
-    /* đĩa bún */
-    s += bnPlate(p, 168, 318, 168, 74, '#e8441f');
-    s += '<ellipse cx="168" cy="326" rx="108" ry="42" fill="#000" opacity=".18" filter="' + bnU(p, 'b2') + '"/>';
-    s += '<path d="M72 322C72 280 110 262 168 262C226 262 264 280 264 322C264 352 226 366 168 366C110 366 72 352 72 322Z" fill="#fffdf6"/>';
-    bnSeed = 71;
-    for (i = 0; i < 70; i++) {
-      x = 84 + bnRnd() * 168; y = 270 + bnRnd() * 92;
-      if (Math.pow((x - 168) / 92, 2) + Math.pow((y - 318) / 46, 2) < .96) s += '<path d="M' + bnR(x) + ' ' + bnR(y) + 'q' + bnR(10 + bnRnd() * 14) + ' ' + bnR(-5 + bnRnd() * 10) + ' ' + bnR(18 + bnRnd() * 14) + ' ' + bnR(-3 + bnRnd() * 6) + '" stroke="' + (i % 3 ? '#fff' : '#e6dcc2') + '" stroke-width="3" fill="none" stroke-linecap="round"/>';
-    }
-    s += '<path d="M96 300C120 280 170 272 218 282" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".8" filter="' + bnU(p, 'b2') + '"/>';
-    /* rau sống */
-    s += bnLeaf(p, 104, 352, -50, .78) + bnLeaf(p, 128, 358, -18, .72) + bnLeaf(p, 232, 340, -140, .74) + bnLeaf(p, 214, 352, -170, .66);
-    /* bát nước chấm */
-    s += bnBowl(p, { cx: cx, cy: cy, rx: rx, ry: ry, d: d, band: '#2457c9' }, inner);
-    s += bnChop(p, 280, 250, 470, 120, 14);
-    /* nem rán */
-    nem = [[116, 168, -14], [196, 150, 8]];
-    for (i = 0; i < nem.length; i++) s += bnG(nem[i][0], nem[i][1], nem[i][2], 1,
-      '<ellipse cx="4" cy="26" rx="62" ry="10" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
-      '<rect x="-60" y="-20" width="120" height="40" rx="20" fill="' + bnU(p, 'nm') + '"/>' +
-      '<path d="M-44-10C-20-16 20-16 44-10" stroke="#fff3c4" stroke-width="5" stroke-linecap="round" fill="none" opacity=".65" filter="' + bnU(p, 'b2') + '"/>' +
-      '<g fill="none" stroke="#b8651a" stroke-width="1.6" opacity=".55"><path d="M-30-18L-18 18M-6-20L6 20M18-20L30 18M40-16L48 16"/></g>' +
-      '<ellipse cx="-58" cy="0" rx="9" ry="19" fill="#e8b45a"/><ellipse cx="-58" cy="0" rx="5" ry="12" fill="#a8541a"/><circle cx="-59" cy="-3" r="2" fill="#7ccf54"/><circle cx="-57" cy="4" r="2" fill="#f0ece0"/>');
-    s += bnLime(p, 316, 396, -6, 1.0) + bnChili(372, 408, 4, 1.0);
+  /* ---- 3. FREE SHIP TOÀN QUỐC ---- */
+  function bnWheel(p, x, y, r) {
+    var sp = '', i;
+    for (i = 0; i < 5; i++) sp += '<path d="M0 0L' + bnR(Math.cos(i * 1.2566) * r * .6) + ' ' + bnR(Math.sin(i * 1.2566) * r * .6) + '" stroke="#7d8697" stroke-width="3.6" stroke-linecap="round"/>';
+    return bnG(x, y, 0, 1,
+      '<circle r="' + r + '" fill="#17171e"/><circle r="' + bnR(r * .93) + '" fill="none" stroke="#2e2e38" stroke-width="3" stroke-dasharray="6 5"/>' +
+      '<circle r="' + bnR(r * .68) + '" fill="' + bnU(p, 'rm') + '"/><circle r="' + bnR(r * .56) + '" fill="#2b303c"/>' + sp +
+      '<circle r="' + bnR(r * .2) + '" fill="#b9c0cf"/><circle r="' + bnR(r * .09) + '" fill="#4a5160"/>' +
+      '<path d="M' + bnR(-r * .78) + ' ' + bnR(-r * .5) + 'A' + bnR(r * .92) + ' ' + bnR(r * .92) + ' 0 0 1 ' + bnR(-r * .1) + ' ' + bnR(-r * .92) + '" stroke="#fff" stroke-width="3.4" stroke-linecap="round" fill="none" opacity=".28"/>');
+  }
+  function bnPin(x, y, s, c) {
+    return bnG(x, y, 0, s, '<ellipse cx="0" cy="3" rx="13" ry="4.4" fill="#000" opacity=".25"/><path d="M0 0C-18-22-22-40 0-50C22-40 18-22 0 0Z" fill="' + c + '"/><circle cy="-32" r="8" fill="#fff"/><path d="M-9-42C-6-47 0-48 4-47" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none" opacity=".7"/>');
+  }
+  function bnArtShip(p) {
+    var s, i;
+    s = bnDefs(p,
+      bnLin(p + 'bd', 0, 0, 0, 1, bnStop(0, '#ff7a4a') + bnStop(.55, '#f23a22') + bnStop(1, '#b3180e')) +
+      bnLin(p + 'bx', 0, 0, 0, 1, bnStop(0, '#ffe56a') + bnStop(1, '#ffb01c')) +
+      bnLin(p + 'st', 0, 0, 0, 1, bnStop(0, '#454552') + bnStop(1, '#17171e')) +
+      bnRad(p + 'rm', .35, .3, .9, bnStop(0, '#ffffff') + bnStop(.6, '#c4ccdb') + bnStop(1, '#8a93a4')) +
+      bnLin(p + 'bm', 0, 0, 1, 0, bnStop(0, '#fff6b8', .75) + bnStop(1, '#fff6b8', 0)));
+    /* đường đi + ghim vị trí khắp cả nước */
+    s += '<path d="M70 92C150 40 240 40 306 56S430 100 492 70" stroke="#fff" stroke-width="4" stroke-dasharray="2 11" stroke-linecap="round" fill="none" opacity=".85"/>';
+    s += bnPin(70, 98, .85, '#ff4d3a') + bnPin(306, 66, 1, '#ffd23f') + bnPin(492, 80, .85, '#ff4d3a');
+    /* chùm sáng đèn pha */
+    s += '<path d="M452 200L574 146V274Z" fill="' + bnU(p, 'bm') + '"/>';
+    /* bóng đổ + vạch tốc độ */
+    s += '<ellipse cx="300" cy="396" rx="240" ry="20" fill="#000" opacity=".34" filter="' + bnU(p, 'bl') + '"/>';
+    s += '<g stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55"><path d="M8 262H52M0 290H66M14 318H48"/></g>';
+    /* ống xả + bánh sau */
+    s += '<path d="M104 338L58 356" stroke="#6d7586" stroke-width="12" stroke-linecap="round"/><path d="M100 334L62 350" stroke="#c4ccdb" stroke-width="4" stroke-linecap="round"/>';
+    s += bnWheel(p, 150, 340, 54);
+    /* thùng giao hàng */
+    s += bnG(0, 0, 0, 1,
+      '<path d="M70 228V122L252 122V228Z" fill="' + bnU(p, 'bx') + '"/>' +
+      '<path d="M70 122L90 100H272L252 122Z" fill="#fff0a0"/>' +
+      '<path d="M252 122L272 100V206L252 228Z" fill="#d98e0a"/>' +
+      '<path d="M70 142H252" stroke="#c98206" stroke-width="3"/>' +
+      '<rect x="70" y="160" width="182" height="44" fill="#e8301e"/><path d="M70 160H252M70 204H252" stroke="#fff" stroke-width="2.4" stroke-dasharray="2 7" stroke-linecap="round" opacity=".85"/>' +
+      '<text x="161" y="194" text-anchor="middle" class="bn-vt" font-size="34" fill="#fff" letter-spacing="1.5">FREESHIP</text>' +
+      '<path d="M82 132H226" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55" filter="' + bnU(p, 'b2') + '"/>' +
+      '<rect x="254" y="148" width="10" height="26" rx="4" fill="#9a6206" opacity=".8"/>');
+    /* thân xe, yên, sàn để chân */
+    s += '<path d="M96 322C90 266 126 244 186 240H322C346 240 354 262 348 286L338 324L300 332H210C200 302 160 296 146 326Z" fill="' + bnU(p, 'bd') + '"/>';
+    s += '<path d="M112 296C124 262 156 252 196 252" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".4" filter="' + bnU(p, 'b2') + '"/>';
+    s += '<rect x="142" y="212" width="196" height="34" rx="17" fill="' + bnU(p, 'st') + '"/><path d="M160 220H318" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".3"/>';
+    s += '<path d="M330 324H396V344H336Z" fill="#2b2b35"/>';
+    /* bánh trước + chắn bùn + cổ xe */
+    s += bnWheel(p, 436, 340, 54);
+    s += '<path d="M424 204L438 340" stroke="#2b2b35" stroke-width="12" stroke-linecap="round"/><path d="M422 210L434 330" stroke="#8a93a4" stroke-width="3" stroke-linecap="round" opacity=".7"/>';
+    s += '<path d="M372 332C362 270 376 208 396 166L430 158C426 220 428 280 436 332Z" fill="' + bnU(p, 'bd') + '"/>';
+    s += '<path d="M384 300C380 250 390 206 404 176" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".4" filter="' + bnU(p, 'b2') + '"/>';
+    s += '<path d="M384 318C392 268 450 262 490 304L482 318C448 290 410 296 400 330Z" fill="' + bnU(p, 'bd') + '"/>';
+    /* ghi đông, gương, đèn pha */
+    s += '<path d="M392 160L446 148" stroke="#23232b" stroke-width="9" stroke-linecap="round"/><circle cx="448" cy="148" r="7" fill="#17171e"/>';
+    s += '<path d="M408 154L400 122" stroke="#23232b" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="398" cy="116" rx="11" ry="8" fill="#2d333f" stroke="#c4ccdb" stroke-width="2"/>';
+    s += '<ellipse cx="436" cy="196" rx="24" ry="24" fill="#fff6b8" opacity=".7" filter="' + bnU(p, 'b2') + '"/><ellipse cx="434" cy="196" rx="13" ry="17" fill="#fff9d6" stroke="#c4ccdb" stroke-width="3"/>';
+    /* sao vàng nền đỏ (lá cờ) trên thùng xe */
+    s += bnG(58, 168, 0, 1, '<circle r="28" fill="#d8261b" stroke="#fff" stroke-width="3"/><path d="M0-17L4.8-5.6L17-5.4L7.2 2L10.6 14L0 7L-10.6 14L-7.2 2L-17-5.4L-4.8-5.6Z" fill="#ffe347"/>');
     return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
   }
 
@@ -3595,36 +3475,37 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<path d="M-96 18C-60 30 60 30 96 18M-70 32C-40 42 40 42 70 32"/></g></svg>';
   }
 
-  /* ---- DỮ LIỆU 6 BANNER (sửa chữ ở đây) ---- */
+  /* ---- DỮ LIỆU CÁC BANNER (sửa chữ ở đây) ----
+     ic: biểu tượng ở thẻ nhỏ · code: mã giảm có nút Sao chép · cta: nút bấm (bỏ trống nếu không cần nhấn) · note: dòng thông tin thay cho nút */
   var BANNERS = [
-    { id: 'pho', art: bnArtPho, pat: 'drum', dish: 'pho-bo', c1: '#b9260f', c2: '#ff7a1f', glow: '#ffd36b', fg: '#ffffff', btn: '#ffffff', btnFg: '#a8200c',
-      tag: 'Đặc sản Hà Nội', title: 'Phở Bò Hà Nội', sub: 'Nước dùng ninh xương suốt đêm, thơm quế hồi, thịt bò mềm tươi. Một tô nóng hổi đánh thức cả buổi sáng.', cta: 'Đặt phở ngay', to: '#/dish/pho-bo' },
-    { id: 'hue', art: bnArtHue, pat: 'lotus', dish: 'bun-bo-hue', c1: '#4423b0', c2: '#8a4dff', glow: '#e0c4ff', fg: '#ffffff', btn: '#ffd84a', btnFg: '#2b1a00',
-      tag: 'Đặc sản Huế', title: 'Bún Bò Huế', sub: 'Đậm đà sả ớt, giò heo mềm, chả cua thơm. Vị cay nồng khó quên của cố đô.', cta: 'Thưởng thức ngay', to: '#/dish/bun-bo-hue' },
-    { id: 'tam', art: bnArtComTam, pat: 'tile', dish: 'com-tam', c1: '#ffbf1f', c2: '#ff9013', glow: '#fff3b0', fg: '#2a1500', btn: '#141414', btnFg: '#ffffff',
-      tag: 'Đặc sản Sài Gòn', title: 'Cơm Tấm Sài Gòn', sub: 'Sườn nướng than hoa, bì, chả trứng hấp, mỡ hành thơm lừng và chén nước mắm chua ngọt.', cta: 'Đặt cơm tấm', to: '#/dish/com-tam' },
-    { id: 'vch', art: bnArtVoucher, pat: 'drum', voucher: true, c1: '#0a56cc', c2: '#1fb0ff', glow: '#c2f2ff', fg: '#ffffff', btn: '#ffd84a', btnFg: '#2b1a00',
-      tag: 'Ưu đãi mỗi ngày', title: 'Voucher Thưởng Xu', sub: 'Mỗi ngày có voucher mới. Nhận miễn phí để đổi lấy xu và XP, lên cấp nhanh hơn.', cta: 'Săn voucher ngay' },
-    { id: 'goi', art: bnArtGoiCuon, pat: 'lotus', dish: 'goi-cuon', c1: '#087048', c2: '#22c27a', glow: '#e3ffb8', fg: '#ffffff', btn: '#ffffff', btnFg: '#06583a',
-      tag: 'Tươi mát miền Nam', title: 'Gỏi Cuốn Tôm Thịt', sub: 'Bánh tráng mỏng, tôm hồng, rau thơm giòn, chấm tương đậu phộng béo ngậy.', cta: 'Đặt gỏi cuốn', to: '#/dish/goi-cuon' },
-    { id: 'cha', art: bnArtBunCha, pat: 'tile', dish: 'bun-cha', c1: '#ad1248', c2: '#ff4f7b', glow: '#ffc9a8', fg: '#ffffff', btn: '#ffffff', btnFg: '#a10f40',
-      tag: 'Đặc sản Hà Nội', title: 'Bún Chả Hà Nội', sub: 'Chả nướng than hoa thơm lừng, bún rối, rau sống và bát nước chấm chua ngọt vừa vặn.', cta: 'Đặt bún chả', to: '#/dish/bun-cha' }
+    { id: 'cpn', art: bnArtCoupon, pat: 'tile', ic: 'receipt', code: COUPON_CODE, c1: '#c4160f', c2: '#ff7a2b', glow: '#ffe08a', fg: '#ffffff', btn: '#ffffff', btnFg: '#a8200c',
+      tag: 'Mã giảm giá', title: 'Giảm 15% Mọi Món', sub: 'Sao chép mã, dán ở bước Thanh toán để giảm 15% tổng tiền món (tối đa 15.000₫ mỗi đơn).', cta: 'Sao chép mã' },
+    { id: 'vch', art: bnArtVoucher, pat: 'drum', ic: 'coin', voucher: true, c1: '#0a56cc', c2: '#1fb0ff', glow: '#c2f2ff', fg: '#ffffff', btn: '#ffd84a', btnFg: '#2b1a00',
+      tag: 'Voucher mỗi ngày', title: 'Voucher Thưởng Xu', sub: 'Mỗi ngày có voucher mới. Nhận miễn phí để đổi lấy xu và XP, lên cấp nhanh hơn.', cta: 'Săn voucher ngay', extra: 'Miễn phí mỗi ngày' },
+    { id: 'shp', art: bnArtShip, pat: 'lotus', ic: 'truck', c1: '#06683f', c2: '#20bf74', glow: '#d9ffb0', fg: '#ffffff',
+      tag: 'Tự động áp dụng', title: 'Free Ship Toàn Quốc', sub: 'Giao hàng miễn phí mọi đơn, mọi tỉnh thành. Không cần mã, không cần nhấn gì cả.', note: 'Đã áp dụng cho mọi đơn hàng' }
   ];
 
   /* ---- HTML của banner ---- */
   var BN_MS = 4500;
   var bn = null;
   function bnSlideHtml(b, i, clone) {
-    var p = 'b' + (clone ? 'c' : 'r') + i, d = b.dish ? DISH_BY_ID[b.dish] : null, n = BANNERS.length;
+    var p = 'b' + (clone ? 'c' : 'r') + i, n = BANNERS.length, tab = clone ? ' tabindex="-1"' : '', act = '';
     var pat = b.pat === 'tile' ? bnPatTile(p) : (b.pat === 'drum' ? bnPatDrum() : bnPatLotus());
-    var act = b.voucher ? 'data-act="vouchers"' : 'data-act="go" data-go="' + esc(b.to) + '"';
+    if (b.code) {
+      act = '<button type="button" class="bn-cta bn-code" data-act="bn-copy" data-code="' + esc(b.code) + '" aria-label="' + esc(b.cta) + ' ' + esc(b.code) + '"' + tab + '><span class="bn-code-v">' + esc(b.code) + '</span>' +
+        '<span class="bn-code-b">' + ic('copy') + '<span class="bn-code-t">' + esc(b.cta) + '</span></span></button>';
+    } else if (b.cta) {
+      act = '<button type="button" class="bn-cta" ' + (b.voucher ? 'data-act="vouchers"' : 'data-act="go" data-go="' + esc(b.to) + '"') + tab + '><span>' + esc(b.cta) + '</span>' + ic('chevR') + '</button>';
+    } else if (b.note) {
+      act = '<span class="bn-note">' + ic('okc') + '<span>' + esc(b.note) + '</span></span>';
+    }
     return '<div class="bn-slide pat-' + b.pat + (clone ? ' is-clone' : '') + '" role="group" aria-roledescription="slide" aria-label="' + (i + 1) + ' / ' + n + ': ' + esc(b.title) + '"' + (clone ? ' aria-hidden="true"' : '') +
-      ' style="--c1:' + b.c1 + ';--c2:' + b.c2 + ';--glow:' + b.glow + ';--fg:' + b.fg + ';--cb:' + b.btn + ';--cf:' + b.btnFg + '">' +
+      ' style="--c1:' + b.c1 + ';--c2:' + b.c2 + ';--glow:' + b.glow + ';--fg:' + b.fg + ';--cb:' + (b.btn || '#fff') + ';--cf:' + (b.btnFg || '#111') + '">' +
       pat +
-      '<div class="bn-copy"><span class="bn-tag">' + ic('pin') + '<span>' + esc(b.tag) + '</span></span>' +
+      '<div class="bn-copy"><span class="bn-tag">' + ic(b.ic || 'pin') + '<span>' + esc(b.tag) + '</span></span>' +
       '<h2 class="bn-title">' + esc(b.title) + '</h2><p class="bn-sub">' + esc(b.sub) + '</p>' +
-      '<div class="bn-act"><button type="button" class="bn-cta" ' + act + (clone ? ' tabindex="-1"' : '') + '><span>' + esc(b.cta) + '</span>' + ic('chevR') + '</button>' +
-      (d ? '<span class="bn-from">Chỉ từ <b>' + money(d.price) + '</b></span>' : '<span class="bn-from">Miễn phí mỗi ngày</span>') + '</div></div>' +
+      (act || b.extra ? '<div class="bn-act">' + act + (b.extra ? '<span class="bn-from">' + esc(b.extra) + '</span>' : '') + '</div>' : '') + '</div>' +
       '<div class="bn-pic">' + b.art(p) + '</div></div>';
   }
   function bannerHtml() {
@@ -3686,7 +3567,11 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (reduceMotion) bnSettle();
     else bn.busy = setTimeout(bnSettle, 680);
   }
-  function bnStep(dir, user) { if (bn) bnGoto(bn.pos + dir, user); }
+  function bnStep(dir, user) {
+    if (!bn) return;
+    if (bn.busy) bnSettle();            /* thu về vị trí thật trước, rồi mới cộng bước: bấm nhanh không bị lệch */
+    bnGoto(bn.pos + dir, user);
+  }
   function bnRunning() { return bn && !bn.user && !bn.hover && !bn.focusIn && !bn.drag && !bn.busy && bn.vis && !document.hidden; }
   function bnLoop(t) {
     if (!bn) return;
@@ -3919,6 +3804,13 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     'bn-dot': function (el) { if (bn) bnGoto(clamp(parseInt(el.dataset.i, 10) || 0, 0, bn.n - 1) + 1, true); },
     'bn-toggle': function () { bnToggle(); },
     vouchers: function () { openVouchers(); },
+    'bn-copy': function (el) {
+      var code = el.dataset.code || COUPON_CODE, t = $('.bn-code-t', el), old = t ? t.textContent : '';
+      copyText(code).then(function () {
+        sfx('ok'); toast('Đã sao chép mã ' + code + '. Dán ở bước Thanh toán nhé!');
+        if (t) { t.textContent = 'Đã sao chép'; el.classList.add('done'); setTimeout(function () { if (t.isConnected) { t.textContent = old; el.classList.remove('done'); } }, 1800); }
+      }).catch(function () { toast('Không sao chép được. Mã của bạn: ' + code, 'warn'); });
+    },
     'vch-get': function (el) { claimVoucher(el.dataset.id); },
     back: function () { goBack(); },
     reload: function () { location.reload(); },
@@ -4088,9 +3980,11 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       var code = newOrderCode();
       while (findOrder(code)) code = newOrderCode();
       var o = {
-        id: code, createdAt: Date.now(), total: randInt(120, 240) * 1000, pay: S.pay, sum: sumLines(co.items), notified: false, sh: S.game.shipper,
+        id: code, createdAt: Date.now(), total: randInt(120, 240) * 1000, pay: S.pay, sum: sumLines(co.items) - couponDisc(sumLines(co.items), couponOf(co.coupon)), notified: false, sh: S.game.shipper,
         items: co.items.map(function (it) { return { id: it.id, name: DISH_BY_ID[it.id].name, spices: it.spices.slice(), sides: it.sides.slice(), qty: it.qty, unit: unitPrice(it) }; })
       };
+      var cpn = couponOf(co.coupon), cd = couponDisc(sumLines(co.items), cpn);
+      if (cd > 0) { o.code = cpn; o.disc = cd; }
       S.orders.unshift(o);
       if (co.from === 'cart') { var keys = co.items.map(function (i) { return i.key; }); S.cart = S.cart.filter(function (l) { return keys.indexOf(l.key) < 0; }); }
       if (co.from === 'draft' && co.draftId) S.drafts = S.drafts.filter(function (d) { return d.id !== co.draftId; });
@@ -4098,6 +3992,17 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       taskEvent('place');
       toast('Đặt hàng thành công! Mã đơn ' + o.id);
       replaceTo('#/track/' + encodeURIComponent(o.id));
+    },
+    'cpn-apply': function () {
+      var inp = $('#cpn-in'), v = inp ? inp.value : '', msg = $('#cpn-msg'), cp = couponOf(v);
+      if (!S.checkout) return;
+      if (!v.trim()) { if (msg) { msg.textContent = 'Hãy dán hoặc nhập mã giảm giá trước.'; msg.className = 'cpn-msg bad'; } if (inp) inp.focus(); return; }
+      if (!cp) { sfx('minus'); if (msg) { msg.textContent = 'Mã "' + v.trim() + '" không đúng hoặc đã hết hạn.'; msg.className = 'cpn-msg bad'; } if (inp) inp.focus(); return; }
+      S.checkout.coupon = cp; saveNow(); sfx('ok'); toast('Đã áp dụng mã ' + cp); rerender();
+    },
+    'cpn-off': function () {
+      if (!S.checkout) return;
+      S.checkout.coupon = ''; saveNow(); toast('Đã gỡ mã giảm giá'); rerender();
     },
     'draft-save': function () {
       var co = S.checkout; if (!co) return;
@@ -4214,6 +4119,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     });
     appEl.addEventListener('keydown', function (e) {
       if (e.target && e.target.id === 'q' && e.key === 'Enter') e.target.blur();
+      if (e.target && e.target.id === 'cpn-in' && e.key === 'Enter') { e.preventDefault(); ACT['cpn-apply'](e.target); }
     });
     document.addEventListener('pointerdown', ripple, { passive: true });
     // âm lượng: chạm / bấm giữ nút − + (lặp lại khi giữ); trình duyệt chỉ cho phát tiếng sau khi người dùng chạm vào trang
