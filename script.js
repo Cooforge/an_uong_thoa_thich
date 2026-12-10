@@ -271,14 +271,17 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
 
   var PAYMENTS = [
     { id: 'cod',       name: 'Thanh toán khi nhận hàng', sub: 'Trả tiền mặt cho shipper',      c: '#00a85a', ic: 'cash' },
-    { id: 'momo',      name: 'Ví MoMo',                  sub: 'Quét mã QR (mô phỏng)',         c: '#d82d8b', t: 'Mo' },
-    { id: 'zalopay',   name: 'ZaloPay',                  sub: 'Thanh toán 1 chạm (mô phỏng)',  c: '#0068ff', t: 'Zp' },
-    { id: 'vnpay',     name: 'VNPAY-QR',                 sub: 'Quét mã bằng app ngân hàng',    c: '#005baa', t: 'VN' },
-    { id: 'shopeepay', name: 'ShopeePay',                sub: 'Ví điện tử (mô phỏng)',         c: '#ee4d2d', t: 'Sp' },
-    { id: 'atm',       name: 'Thẻ ATM nội địa',          sub: 'Mô phỏng — không nhập số thẻ',  c: '#7c5cff', ic: 'card' },
     { id: 'visa',      name: 'Thẻ Visa / Mastercard',    sub: 'Mô phỏng — không nhập số thẻ',  c: '#1a1f71', ic: 'card' },
-    { id: 'bank',      name: 'Chuyển khoản ngân hàng',   sub: 'Mô phỏng — không chuyển tiền thật', c: '#00a0e9', ic: 'bank' }
+    /* Đã bỏ khỏi màn Thanh toán (hide). Giữ lại chỉ để đơn hàng cũ vẫn hiện đúng tên phương thức. */
+    { id: 'momo',      name: 'Ví MoMo',                  hide: true },
+    { id: 'zalopay',   name: 'ZaloPay',                  hide: true },
+    { id: 'vnpay',     name: 'VNPAY-QR',                 hide: true },
+    { id: 'shopeepay', name: 'ShopeePay',                hide: true },
+    { id: 'atm',       name: 'Thẻ ATM nội địa',          hide: true },
+    { id: 'bank',      name: 'Chuyển khoản ngân hàng',   hide: true }
   ];
+  /* thẻ mô phỏng hiển thị khi chọn Visa / Mastercard (số giả, không phải thẻ thật) */
+  var CARD_G = ['9494', '9494', '9494', '9494'];
 
 
   /* ==========================================================================
@@ -791,7 +794,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       var ci = raw.checkout.items.map(sanitizeLine).filter(Boolean);
       if (ci.length) s.checkout = { items: ci, from: raw.checkout.from || 'cart', draftId: raw.checkout.draftId || '', coupon: couponOf(raw.checkout.coupon) };
     }
-    if (PAYMENTS.some(function (p) { return p.id === raw.pay; })) s.pay = raw.pay;
+    if (PAYMENTS.some(function (p) { return p.id === raw.pay && !p.hide; })) s.pay = raw.pay;
     if (raw.sort === 'asc' || raw.sort === 'desc') s.sort = raw.sort;
     if (typeof raw.vid === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(raw.vid)) s.vid = raw.vid;
     if (isObj(raw.visit)) s.visit = { done: !!raw.visit.done, total: Math.max(0, parseInt(raw.visit.total, 10) || 0) };
@@ -1252,6 +1255,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
     play: '<path d="m7.5 5 11 7-11 7z"/>'
   };
+  /* icon có sẵn width/height: nếu CSS chưa kịp tải hoặc bị lưu cũ thì icon vẫn nhỏ gọn, không phình to */
+  function icSz(name, cls, sw, px) {
+    return ic(name, cls, sw).replace('<svg ', '<svg width="' + (px || 20) + '" height="' + (px || 20) + '" ');
+  }
   function ic(name, cls, sw) {
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2.2) +
       '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (P[name] || '') + '</svg>';
@@ -1608,7 +1615,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   /* ==========================================================================
      11. TRẠNG THÁI GIAO DIỆN (không cần lưu) + CÁC KHỐI HTML DÙNG CHUNG
      ========================================================================== */
-  var ui = { open: {}, q: '', tab: 'run', detail: null, nav: 'init', qrOpen: false, still: false };
+  var ui = { open: {}, q: '', tab: 'run', detail: null, nav: 'init', qrOpen: false, still: false, cardShow: false };
   var appEl = $('#app');
 
   function cartBtn() {
@@ -1886,19 +1893,51 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function payBadge(p) {
     return '<span class="pm" style="background:' + p.c + '">' + (p.ic ? ic(p.ic) : esc(p.t)) + '</span>';
   }
+  /* ---- thẻ mô phỏng: số bị che bớt, bấm "Thay đổi" để xem đầy đủ ---- */
+  function cardNumHtml(show, anim) {
+    var g = CARD_G, t = show ? g : [g[0], g[1].slice(0, 2) + '**', '****', g[3]];
+    return t.map(function (x, i) { return '<span class="vc-g' + (anim && show && (i === 1 || i === 2) ? ' pop' : '') + '">' + x + '</span>'; }).join(' ');   /* có dấu cách thật giữa các nhóm: đọc/sao chép ra "9494 9494 …" */
+  }
+  function cardBox() {
+    var on = S.pay === 'visa', sh = !!ui.cardShow;
+    return '<div class="cardbox' + (on ? ' open' : '') + '" id="cardbox"' + (on ? '' : ' inert aria-hidden="true"') + '><div class="cardbox-in"><div class="vcard">' +
+      '<div class="vc-top"><span class="vc-chip" aria-hidden="true"></span><span class="vc-tag">Thẻ mô phỏng</span></div>' +
+      '<p class="vc-num" id="vc-num" aria-live="polite">' + cardNumHtml(sh, false) + '</p>' +
+      '<div class="vc-bot"><span class="vc-lbl" id="vc-lbl">' + (sh ? 'Số thẻ đầy đủ' : 'Số thẻ đã ẩn bớt') + '</span>' +
+      '<button type="button" class="vc-chg" id="vc-btn" data-act="card-reveal" aria-pressed="' + sh + '" aria-label="' + (sh ? 'Ẩn bớt số thẻ' : 'Thay đổi: hiện đầy đủ số thẻ') + '">' + (sh ? 'Ẩn số' : 'Thay đổi') + '</button></div>' +
+      '</div></div></div>';
+  }
+  function paintCard(anim) {
+    var n = $('#vc-num'), b = $('#vc-btn'), l = $('#vc-lbl'), sh = !!ui.cardShow;
+    if (!n || !b) return;
+    n.innerHTML = cardNumHtml(sh, anim);
+    b.textContent = sh ? 'Ẩn số' : 'Thay đổi';
+    b.setAttribute('aria-pressed', String(sh));
+    b.setAttribute('aria-label', sh ? 'Ẩn bớt số thẻ' : 'Thay đổi: hiện đầy đủ số thẻ');
+    if (l) l.textContent = sh ? 'Số thẻ đầy đủ' : 'Số thẻ đã ẩn bớt';
+  }
+  function syncCardBox() {
+    var bx = $('#cardbox'), on = S.pay === 'visa';
+    if (!bx) return;
+    bx.classList.toggle('open', on);
+    if (on) { bx.removeAttribute('inert'); bx.removeAttribute('aria-hidden'); } else { bx.setAttribute('inert', ''); bx.setAttribute('aria-hidden', 'true'); }
+    if (!on && ui.cardShow) { ui.cardShow = false; paintCard(false); }   /* đổi sang cách khác → che số lại */
+  }
   function couponBox(cp, disc) {
+    var body;
     if (cp) {
-      return '<div class="cpn cpn-on"><span class="cpn-ic">' + ic('receipt') + '</span><span class="cpn-t"><b>' + esc(cp) + '</b><small>' + (disc ? 'Giảm 15% · tiết kiệm ' + money(disc) : 'Đã áp dụng') + '</small></span>' +
-        '<button type="button" class="icon-btn cpn-x" data-act="cpn-off" aria-label="Gỡ mã giảm giá">' + ic('x') + '</button></div>';
+      body = '<div class="cpn cpn-on"><span class="cpn-ic">' + icSz('check', '', 2.8, 20) + '</span><span class="cpn-t"><b>' + esc(cp) + '</b><small>' + (disc ? 'Giảm 15% · tiết kiệm ' + money(disc) : 'Đã áp dụng') + '</small></span>' +
+        '<button type="button" class="icon-btn cpn-x" data-act="cpn-off" aria-label="Gỡ mã giảm giá">' + icSz('x', '', 2.4, 18) + '</button></div>';
+    } else {
+      body = '<div class="cpn"><div class="cpn-row"><input id="cpn-in" class="cpn-in" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-label="Mã giảm giá" placeholder="Nhập mã giảm giá" aria-describedby="cpn-msg">' +
+        '<button type="button" class="btn btn-sm btn-yellow" data-act="cpn-apply">Áp dụng</button></div>' +
+        '<p class="cpn-msg" id="cpn-msg" role="status"></p></div>';
     }
-    return '<div class="cpn"><label class="cpn-l" for="cpn-in">' + ic('receipt') + 'Mã giảm giá</label>' +
-      '<div class="cpn-row"><input id="cpn-in" class="cpn-in" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="Dán mã, ví dụ ' + COUPON_CODE + '" aria-describedby="cpn-msg">' +
-      '<button type="button" class="btn btn-sm btn-yellow" data-act="cpn-apply">Áp dụng</button></div>' +
-      '<p class="cpn-msg" id="cpn-msg" role="status">Mã ' + COUPON_CODE + ' có ở banner trang chủ.</p></div>';
+    return '<div class="box box-cpn"><h2>' + ic('hash') + 'Mã giảm giá</h2>' + body + '</div>';
   }
   function viewCheckout() {
     var items = S.checkout.items, total = sumLines(items), cp = couponOf(S.checkout.coupon), disc = couponDisc(total, cp);
-    var pays = PAYMENTS.map(function (p) {
+    var pays = PAYMENTS.filter(function (p) { return !p.hide; }).map(function (p) {
       var on = S.pay === p.id;
       return '<button type="button" class="opt round' + (on ? ' active' : '') + '" role="radio" aria-checked="' + on + '" data-act="pay" data-v="' + p.id + '">' +
         '<span class="tick">' + ic('check') + '</span>' + payBadge(p) + '<span class="tx"><span>' + esc(p.name) + '</span><small>' + esc(p.sub) + '</small></span></button>';
@@ -1906,10 +1945,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<section class="page">' + pghead('Thanh toán', '', true) + '<div class="co"><div class="stack">' +
       '<div class="box"><h2>' + ic('pin') + 'Địa chỉ giao hàng:</h2><div class="addr"><span class="pin">' + ic('home') + '</span><span>Nhà mình<small>Giao tận nơi · Miễn phí giao hàng</small></span></div></div>' +
       '<div class="box"><h2>' + ic('bag') + 'Món đã chọn</h2>' + items.map(liRow).join('') + '</div>' +
-      '<div class="box"><h2>' + ic('card') + 'Phương thức thanh toán</h2><div class="pay-list" role="radiogroup" aria-label="Phương thức thanh toán">' + pays + '</div>' +
+      couponBox(cp, disc) +
+      '<div class="box"><h2>' + ic('card') + 'Phương thức thanh toán</h2><div class="pay-list" role="radiogroup" aria-label="Phương thức thanh toán">' + pays + '</div>' + cardBox() +
       '<p class="note" style="margin-top:.8rem">' + ic('info') + '<span>Đây là website giả lập: không có giao dịch thật và không cần nhập thông tin thẻ.</span></p></div></div>' +
       '<aside class="box sum-box"><h2>' + ic('receipt') + 'Tóm tắt</h2>' +
-      couponBox(cp, disc) +
       '<div class="total-line"><span>Tạm tính (' + qtyOf(items) + ' món)</span><span>' + money(total) + '</span></div>' +
       (disc ? '<div class="total-line" style="margin-top:.3rem"><span>Mã giảm giá (' + esc(cp) + ')</span><span style="color:var(--ok)">−' + money(disc) + '</span></div>' : '') +
       '<div class="total-line" style="margin-top:.3rem"><span>Phí giao hàng <small class="fs-tag">Free Ship toàn quốc</small></span><span style="color:var(--ok)">Miễn phí</span></div>' +
@@ -3494,11 +3533,11 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var pat = b.pat === 'tile' ? bnPatTile(p) : (b.pat === 'drum' ? bnPatDrum() : bnPatLotus());
     if (b.code) {
       act = '<button type="button" class="bn-cta bn-code" data-act="bn-copy" data-code="' + esc(b.code) + '" aria-label="' + esc(b.cta) + ' ' + esc(b.code) + '"' + tab + '><span class="bn-code-v">' + esc(b.code) + '</span>' +
-        '<span class="bn-code-b">' + ic('copy') + '<span class="bn-code-t">' + esc(b.cta) + '</span></span></button>';
+        '<span class="bn-code-b">' + icSz('copy', '', 2.2, 18) + '<span class="bn-code-t">' + esc(b.cta) + '</span></span></button>';
     } else if (b.cta) {
       act = '<button type="button" class="bn-cta" ' + (b.voucher ? 'data-act="vouchers"' : 'data-act="go" data-go="' + esc(b.to) + '"') + tab + '><span>' + esc(b.cta) + '</span>' + ic('chevR') + '</button>';
     } else if (b.note) {
-      act = '<span class="bn-note">' + ic('okc') + '<span>' + esc(b.note) + '</span></span>';
+      act = '<span class="bn-note">' + icSz('okc', '', 2.2, 22) + '<span>' + esc(b.note) + '</span></span>';
     }
     return '<div class="bn-slide pat-' + b.pat + (clone ? ' is-clone' : '') + '" role="group" aria-roledescription="slide" aria-label="' + (i + 1) + ' / ' + n + ': ' + esc(b.title) + '"' + (clone ? ' aria-hidden="true"' : '') +
       ' style="--c1:' + b.c1 + ';--c2:' + b.c2 + ';--glow:' + b.glow + ';--fg:' + b.fg + ';--cb:' + (b.btn || '#fff') + ';--cf:' + (b.btnFg || '#111') + '">' +
@@ -3742,6 +3781,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function render() {
     stopTrack(); bnDestroy();
     var r = parseRoute(), html = '';
+    if (r.name !== 'checkout') ui.cardShow = false;     /* rời trang Thanh toán → số thẻ luôn bị che lại */
     try {
       if (r.name === 'dish' && !DISH_BY_ID[r.arg]) { replaceTo('#/'); return; }
       if (r.name === 'cat' && !CATS[r.arg]) { replaceTo('#/'); return; }
@@ -3972,7 +4012,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       saveNow(); go('#/checkout');
     },
 
-    pay: function (el) { S.pay = el.dataset.v; save(); markActive(el); },
+    pay: function (el) { S.pay = el.dataset.v; save(); markActive(el); syncCardBox(); },
+    'card-reveal': function () { ui.cardShow = !ui.cardShow; paintCard(true); sfx(ui.cardShow ? 'ok' : 'tick'); },
     place: function () {
       var co = S.checkout;
       if (!co || !co.items.length) { go('#/cart'); return; }
