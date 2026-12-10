@@ -647,7 +647,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       tasksDone: 0,
       login: defaultStreak(), order: defaultStreak(),
       tasks: { date: '', list: [] },
-      ach: {}                // {id: thời điểm đạt}
+      ach: {},               // {id: thời điểm đạt}
+      vch: { date: '', got: {} }   // voucher đã nhận trong ngày
     };
   }
   function numOr(x, d) { x = Number(x); return isFinite(x) ? x : d; }
@@ -701,6 +702,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       });
     }
     if (isObj(r.ach)) Object.keys(r.ach).forEach(function (id) { if (ACH_BY[id] && typeof r.ach[id] === 'number') g.ach[id] = r.ach[id]; });
+    if (isObj(r.vch) && /^\d{4}-\d{2}-\d{2}$/.test(r.vch.date || '') && isObj(r.vch.got)) {
+      g.vch.date = r.vch.date;
+      Object.keys(r.vch.got).slice(0, 12).forEach(function (id) { if (/^v\d{1,2}$/.test(id) && r.vch.got[id]) g.vch.got[id] = 1; });
+    }
     return g;
   }
 
@@ -1236,7 +1241,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     chevL: '<path d="m15 18-6-6 6-6"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     trophy: '<path d="M8 21h8M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/>',
-    coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><path d="M12 9.6v4.8"/>'
+    coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><path d="M12 9.6v4.8"/>',
+    pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+    play: '<path d="m7.5 5 11 7-11 7z"/>'
   };
   function ic(name, cls, sw) {
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2.2) +
@@ -1715,6 +1722,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="topbar">' + menuBtn() + '<label class="search">' + ic('search') +
       '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
       '<button type="button" class="clear" id="q-clear" data-act="clear-q" aria-label="Xóa tìm kiếm"' + (ui.q ? '' : ' hidden') + '>' + ic('x') + '</button></label>' + cartBtn() + '</div>' +
+      bannerHtml() +
       '<header class="hero">' +
       '<div class="stickers" aria-hidden="true"><span class="stk s1">🍔</span><span class="stk s2">🍜</span><span class="stk s3">🍚</span><span class="stk s4">🌶️</span></div>' +
       '<div class="hero-text">' +
@@ -3119,6 +3127,695 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ==========================================================================
+     16g. BANNER SLIDER QUẢNG CÁO (tranh món ăn vẽ bằng SVG · hoạt động offline)
+     ========================================================================== */
+  var bnSeed = 7;
+  function bnRnd() { bnSeed = (bnSeed * 16807) % 2147483647; return (bnSeed - 1) / 2147483646; }
+  function bnR(x) { return Math.round(x * 10) / 10; }
+  function bnU(p, n) { return 'url(#' + p + n + ')'; }
+  function bnG(x, y, rot, s, inner) {
+    return '<g transform="translate(' + bnR(x) + ' ' + bnR(y) + ')' + (rot ? ' rotate(' + rot + ')' : '') + (s && s !== 1 ? ' scale(' + s + ')' : '') + '">' + inner + '</g>';
+  }
+  function bnStop(o, c, a) { return '<stop offset="' + o + '" stop-color="' + c + '"' + (a != null ? ' stop-opacity="' + a + '"' : '') + '/>'; }
+  function bnLin(id, x1, y1, x2, y2, stops) {
+    return '<linearGradient id="' + id + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '">' + stops + '</linearGradient>';
+  }
+  function bnRad(id, cx, cy, r, stops) {
+    return '<radialGradient id="' + id + '" cx="' + cx + '" cy="' + cy + '" r="' + r + '">' + stops + '</radialGradient>';
+  }
+
+  /* gradient + bộ lọc dùng chung cho mọi tranh (id có tiền tố p để không trùng giữa các slide) */
+  function bnDefs(p, extra) {
+    return '<defs>' +
+      '<filter id="' + p + 'bl" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="9"/></filter>' +
+      '<filter id="' + p + 'b2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>' +
+      bnLin(p + 'lf', 0, 0, 1, 1, bnStop(0, '#a6ea62') + bnStop(1, '#1d9a40')) +
+      bnLin(p + 'wd', 0, 0, 0, 1, bnStop(0, '#f6cf8c') + bnStop(.5, '#cf9244') + bnStop(1, '#8c5622')) +
+      bnLin(p + 'pb', 0, 0, 1, 0, bnStop(0, '#b9c5da') + bnStop(.17, '#ffffff') + bnStop(.58, '#eef2f8') + bnStop(1, '#a3b1c9')) +
+      bnLin(p + 'pr', 0, 0, 0, 1, bnStop(0, '#ffffff') + bnStop(1, '#d3dcec')) +
+      bnRad(p + 'bf', .4, .4, .75, bnStop(0, '#f6a193') + bnStop(.65, '#d0675a') + bnStop(1, '#a14436')) +
+      (extra || '') + '</defs>';
+  }
+
+  /* chiếc lá thơm (húng quế, rau thơm) hướng sang phải từ gốc */
+  function bnLeaf(p, x, y, rot, s) {
+    return bnG(x, y, rot, s,
+      '<path d="M0 0C10-24 42-30 70-6C44 20 12 24 0 0Z" fill="' + bnU(p, 'lf') + '"/>' +
+      '<path d="M3 0C24-4 46-6 66-6" stroke="rgba(0,70,20,.5)" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+      '<path d="M16-3C22-14 30-17 38-17M30-4C36-12 44-14 50-13M16 3C22 12 30 14 38 13" stroke="rgba(255,255,255,.38)" stroke-width="1.2" fill="none" stroke-linecap="round"/>');
+  }
+
+  /* sợi bún / mì / phở cuộn trong nước dùng */
+  function bnStrands(sx, sy, ax, ay, n, w, c1, c2) {
+    var s = '', i, k, x, y, d, a;
+    for (i = 0; i < n; i++) {
+      x = sx + (bnRnd() * 2 - 1) * ax * .9; y = sy + (bnRnd() * 2 - 1) * ay * .85;
+      d = 'M' + bnR(x) + ' ' + bnR(y);
+      for (k = 0; k < 3; k++) {
+        a = (bnRnd() * 2 - 1) * 54;
+        d += 'q' + bnR(a * .55) + ' ' + bnR(-13 + bnRnd() * 26) + ' ' + bnR(a * 1.3) + ' ' + bnR(-5 + bnRnd() * 10);
+      }
+      s += '<path d="' + d + '" stroke="' + c2 + '" stroke-width="' + (w + 1.6) + '" opacity=".42" transform="translate(0 1.8)"/>' +
+        '<path d="' + d + '" stroke="' + c1 + '" stroke-width="' + w + '"/>' +
+        '<path d="' + d + '" stroke="#fff" stroke-width="' + bnR(w * .28) + '" opacity=".7" transform="translate(0 -.9)"/>';
+    }
+    return '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' + s + '</g>';
+  }
+
+  /* lát hành lá */
+  function bnScallions(sx, sy, ax, ay, n) {
+    var s = '', i, x, y;
+    for (i = 0; i < n; i++) {
+      x = sx + (bnRnd() * 2 - 1) * ax * .88; y = sy + (bnRnd() * 2 - 1) * ay * .8;
+      s += '<ellipse cx="' + bnR(x) + '" cy="' + bnR(y) + '" rx="5.2" ry="3" fill="#2fae4c"/><ellipse cx="' + bnR(x) + '" cy="' + bnR(y - .4) + '" rx="2.6" ry="1.4" fill="#c7f08a"/>';
+    }
+    return s;
+  }
+
+  /* hơi nóng bốc lên (có hoạt ảnh bằng CSS) */
+  function bnSteam(p, xs, y0, h) {
+    var s = '', i;
+    for (i = 0; i < xs.length; i++) {
+      s += '<path class="bn-st" style="animation-delay:' + (i * .9) + 's" d="M' + xs[i] + ' ' + y0 + 'c-22-' + bnR(h * .18) + ' 22-' + bnR(h * .38) + ' 0-' + bnR(h * .55) + 'c-20-' + bnR(h * .17) + ' 18-' + bnR(h * .3) + ' -2-' + bnR(h * .45) + '" />';
+    }
+    return '<g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".5" filter="' + bnU(p, 'b2') + '">' + s + '</g>';
+  }
+
+  /* đôi đũa gác xiên */
+  function bnChop(p, x1, y1, x2, y2, gap) {
+    var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy), nx = -dy / L, ny = dx / L, s = '', k, o;
+    for (k = 0; k < 2; k++) {
+      o = (k ? gap : 0);
+      s += '<line x1="' + bnR(x1 + nx * o) + '" y1="' + bnR(y1 + ny * o) + '" x2="' + bnR(x2 + nx * o * 1.15) + '" y2="' + bnR(y2 + ny * o * 1.15) + '" stroke="rgba(0,0,0,.22)" stroke-width="8" stroke-linecap="round" transform="translate(5 8)" filter="' + bnU(p, 'b2') + '"/>' +
+        '<line x1="' + bnR(x1 + nx * o) + '" y1="' + bnR(y1 + ny * o) + '" x2="' + bnR(x2 + nx * o * 1.15) + '" y2="' + bnR(y2 + ny * o * 1.15) + '" stroke="#b97a33" stroke-width="7.4" stroke-linecap="round"/>' +
+        '<line x1="' + bnR(x1 + nx * (o - 1.4)) + '" y1="' + bnR(y1 + ny * (o - 1.4)) + '" x2="' + bnR(x2 + nx * (o - 1.4) * 1.15) + '" y2="' + bnR(y2 + ny * (o - 1.4) * 1.15) + '" stroke="#f3cf8e" stroke-width="3" stroke-linecap="round" opacity=".9"/>';
+    }
+    return s;
+  }
+
+  /* nửa quả chanh */
+  function bnLime(p, x, y, rot, s) {
+    var seg = '', i;
+    for (i = 0; i < 6; i++) seg += '<path d="M0 0L' + bnR(Math.cos((i - 2.5) * .5) * 22) + ' ' + bnR(Math.sin((i - 2.5) * .5) * 22) + '" stroke="#e9f6a8" stroke-width="2.2"/>';
+    return bnG(x, y, rot, s,
+      '<ellipse cx="3" cy="7" rx="30" ry="9" fill="#000" opacity=".25" filter="' + bnU(p, 'b2') + '"/>' +
+      '<path d="M-28 0A28 28 0 0 0 28 0Z" fill="#1d9a40"/>' +
+      '<path d="M-24 0A24 24 0 0 0 24 0Z" fill="#c9ec6a"/>' +
+      '<path d="M-24 0A24 24 0 0 0 24 0Z" fill="none" stroke="#e7f7a0" stroke-width="1.5"/>' +
+      '<g transform="translate(0 0)" fill="none">' + seg + '</g>' +
+      '<path d="M-28 0H28" stroke="#e6f6a3" stroke-width="2"/>' +
+      '<path d="M-17 7A17 17 0 0 0-4 18" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>');
+  }
+
+  /* trái ớt */
+  function bnChili(x, y, rot, s) {
+    return bnG(x, y, rot, s,
+      '<path d="M0 0C14 -6 40 -4 52 8C58 14 50 18 42 14C28 8 12 8 0 5Z" fill="#e0211b"/>' +
+      '<path d="M0 0C14 -6 40 -4 52 8C46 3 20 -1 3 1Z" fill="#ff6a58" opacity=".85"/>' +
+      '<path d="M0 0C-5-2-8-8-6-12C-3-8 0-6 3 0Z" fill="#2b8a3e"/>');
+  }
+
+  /* lát ớt khoanh */
+  function bnChiliRing(x, y, r) {
+    return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#ee3a2c"/><circle cx="' + x + '" cy="' + y + '" r="' + bnR(r * .55) + '" fill="#ffd9a8"/><circle cx="' + (x - r * .15) + '" cy="' + y + '" r="' + bnR(r * .2) + '" fill="#fff6dc"/>';
+  }
+
+  /* BÁT SỨ: p tiền tố id; o = {cx, cy, rx, ry, d, band, band2, soupA, soupB}; inner = nội dung trong mặt nước */
+  function bnBowl(p, o, inner) {
+    var cx = o.cx, cy = o.cy, rx = o.rx, ry = o.ry, d = o.d, fx = rx * .36, by = cy + d, s = '';
+    var body = 'M' + (cx - rx) + ' ' + cy + 'C' + (cx - rx) + ' ' + bnR(cy + d * .62) + ' ' + bnR(cx - fx - rx * .3) + ' ' + by + ' ' + bnR(cx - fx) + ' ' + by +
+      'A' + bnR(fx) + ' ' + bnR(ry * .36) + ' 0 0 0 ' + bnR(cx + fx) + ' ' + by +
+      'C' + bnR(cx + fx + rx * .3) + ' ' + by + ' ' + (cx + rx) + ' ' + bnR(cy + d * .62) + ' ' + (cx + rx) + ' ' + cy + 'Z';
+    var bandY = cy + d * .34, sag = ry * 1.7;
+    var curve = 'M' + (cx - rx - 14) + ' ' + bnR(bandY) + 'Q' + cx + ' ' + bnR(bandY + sag) + ' ' + (cx + rx + 14) + ' ' + bnR(bandY);
+    var curve2 = 'M' + (cx - rx - 14) + ' ' + bnR(bandY + d * .17) + 'Q' + cx + ' ' + bnR(bandY + d * .17 + sag * .86) + ' ' + (cx + rx + 14) + ' ' + bnR(bandY + d * .17);
+    var sy = cy + 5, sax = rx - 17, say = ry - 11;
+    s += '<ellipse cx="' + cx + '" cy="' + (by + 10) + '" rx="' + bnR(rx * 1.08) + '" ry="' + bnR(ry * .72) + '" fill="#000" opacity=".34" filter="' + bnU(p, 'bl') + '" transform="translate(16 6)"/>';
+    s += '<clipPath id="' + p + 'bc"><path d="' + body + '"/></clipPath>';
+    s += '<path d="' + body + '" fill="' + bnU(p, 'pb') + '"/>';
+    s += '<g clip-path="' + bnU(p, 'bc') + '">' +
+      '<path d="' + curve + '" stroke="' + o.band + '" stroke-width="' + bnR(d * .14) + '" fill="none"/>' +
+      '<path d="' + curve + '" stroke="#fff" stroke-width="3" stroke-dasharray="1 15" stroke-linecap="round" fill="none" opacity=".85"/>' +
+      '<path d="' + curve2 + '" stroke="' + o.band + '" stroke-width="3.4" fill="none"/>' +
+      '<path d="M' + (cx - rx * .8) + ' ' + bnR(cy + d * .2) + 'Q' + bnR(cx - rx * .66) + ' ' + bnR(cy + d * .78) + ' ' + bnR(cx - rx * .34) + ' ' + bnR(by - 8) + '" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none" opacity=".75" filter="' + bnU(p, 'b2') + '"/>' +
+      '<rect x="' + bnR(cx + rx * .5) + '" y="' + cy + '" width="' + bnR(rx * .6) + '" height="' + d + '" fill="rgba(40,60,110,.22)" filter="' + bnU(p, 'bl') + '"/>' +
+      '</g>';
+    s += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + bnU(p, 'pr') + '"/>';
+    s += '<ellipse cx="' + cx + '" cy="' + (cy + 1) + '" rx="' + (rx - 7) + '" ry="' + (ry - 5) + '" fill="#dfe6f2"/>';
+    s += '<ellipse cx="' + cx + '" cy="' + (cy - 1) + '" rx="' + (rx - 1.5) + '" ry="' + (ry - 1) + '" fill="none" stroke="#fff" stroke-width="2.4" opacity=".9"/>';
+    s += '<clipPath id="' + p + 'sc"><ellipse cx="' + cx + '" cy="' + sy + '" rx="' + sax + '" ry="' + say + '"/></clipPath>';
+    s += '<ellipse cx="' + cx + '" cy="' + sy + '" rx="' + sax + '" ry="' + say + '" fill="' + bnU(p, 'sp') + '"/>';
+    s += '<g clip-path="' + bnU(p, 'sc') + '">' + inner +
+      '<ellipse cx="' + bnR(cx - sax * .35) + '" cy="' + bnR(sy - say * .25) + '" rx="' + bnR(sax * .42) + '" ry="' + bnR(say * .2) + '" fill="#fff" opacity=".2" transform="rotate(-8 ' + cx + ' ' + sy + ')"/>' +
+      '<ellipse cx="' + cx + '" cy="' + sy + '" rx="' + sax + '" ry="' + say + '" fill="none" stroke="rgba(50,15,0,.5)" stroke-width="9" filter="' + bnU(p, 'b2') + '"/>' +
+      '</g>';
+    return s;
+  }
+
+  var BN_VB = 'viewBox="0 0 560 440" preserveAspectRatio="xMidYMax meet"';
+
+  /* ---- 1. PHỞ BÒ HÀ NỘI ---- */
+  function bnArtPho(p) {
+    var cx = 268, cy = 226, rx = 198, ry = 60, d = 150, sx = cx, sy = cy + 5, ax = rx - 17, ay = ry - 11, i, inner, s;
+    bnSeed = 11;
+    inner = bnStrands(sx, sy, ax, ay, 34, 3.6, '#fff0cc', '#a8681f');
+    var bf = [[-92, 2, -14, .9], [-48, -12, 10, 1], [-6, -16, -4, 1.02], [38, -10, 14, 1], [80, 0, -10, .92], [-64, 16, 6, 1], [-14, 18, -8, 1.08], [40, 17, 8, 1], [8, 2, 5, 1.06]];
+    for (i = 0; i < bf.length; i++) {
+      inner += bnG(sx + bf[i][0], sy + bf[i][1], bf[i][2], bf[i][3],
+        '<ellipse cx="2" cy="3" rx="37" ry="15" fill="#000" opacity=".28" filter="' + bnU(p, 'b2') + '"/>' +
+        '<path d="M-36 0C-36-14-14-19 4-18C26-17 40-9 38 2C36 15 12 19-8 18C-27 17-36 13-36 0Z" fill="#8a3629"/>' +
+        '<path d="M-31 0C-31-11-12-15 3-14C22-13 33-7 31 2C29 12 10 15-6 14C-23 13-31 10-31 0Z" fill="' + bnU(p, 'bf') + '"/>' +
+        '<path d="M-20-2C-8-9 8-8 22-2M-14 5C-2 1 10 2 20 6" stroke="#ffe3da" stroke-width="2" fill="none" stroke-linecap="round" opacity=".75"/>' +
+        '<ellipse cx="-12" cy="-8" rx="11" ry="3" fill="#fff" opacity=".28"/>');
+    }
+    for (i = 0; i < 4; i++) inner += '<ellipse cx="' + (sx - 100 + i * 66) + '" cy="' + (sy + 4 + (i % 2) * 14) + '" rx="22" ry="7" fill="none" stroke="#fffaf0" stroke-width="3.4" opacity=".85" transform="rotate(' + (i * 12 - 14) + ' ' + (sx - 100 + i * 66) + ' ' + sy + ')"/>';
+    inner += bnScallions(sx, sy, ax, ay, 26);
+    inner += bnChiliRing(sx + 112, sy + 14, 6.5) + bnChiliRing(sx - 120, sy + 8, 5.5);
+    var ex = bnDefs(p, bnRad(p + 'sp', .4, .35, .8, bnStop(0, '#fbd27a') + bnStop(.6, '#e79b3d') + bnStop(1, '#b8651c')));
+    s = ex + bnSteam(p, [190, 262, 336], 168, 150);
+    s += bnBowl(p, { cx: cx, cy: cy, rx: rx, ry: ry, d: d, band: '#2457c9' }, inner);
+    s += bnChop(p, 318, 224, 530, 96, 15);
+    s += bnLeaf(p, 360, 262, -12, .86) + bnLeaf(p, 378, 276, 22, .78) + bnLeaf(p, 330, 270, -40, .7) + bnLeaf(p, 392, 246, -50, .62);
+    s += bnLime(p, 74, 372, -8, 1.15) + bnChili(112, 404, -12, 1.1);
+    s += bnLeaf(p, 40, 340, -62, .74) + bnLeaf(p, 64, 330, -30, .66);
+    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
+  }
+
+  /* ---- 2. BÚN BÒ HUẾ ---- */
+  function bnArtHue(p) {
+    var cx = 276, cy = 222, rx = 196, ry = 60, d = 150, sx = cx, sy = cy + 5, ax = rx - 17, ay = ry - 11, i, inner, s;
+    bnSeed = 23;
+    inner = bnStrands(sx, sy, ax, ay, 24, 5.6, '#fff6e2', '#a65a17');
+    var gio = [[-86, 4, -12], [64, 6, 10], [-30, 18, 4]];
+    for (i = 0; i < gio.length; i++) {
+      inner += bnG(sx + gio[i][0], sy + gio[i][1], gio[i][2], 1,
+        '<ellipse cx="2" cy="3" rx="34" ry="14" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
+        '<path d="M-34 0C-34-13-14-17 4-16C24-15 38-8 36 2C34 14 12 17-8 16C-26 15-34 12-34 0Z" fill="#7a3b22"/>' +
+        '<path d="M-29 0C-29-10-12-13 3-12C20-11 31-6 29 2C27 11 10 13-6 12C-22 11-29 9-29 0Z" fill="#f7d4b8"/>' +
+        '<path d="M-18-2C-6-8 8-6 20-1M-12 5C0 2 10 3 18 6" stroke="#fff3e6" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/>');
+    }
+    var bo = [[-40, -10, -8], [24, -12, 12], [96, 12, -16]];
+    for (i = 0; i < bo.length; i++) {
+      inner += bnG(sx + bo[i][0], sy + bo[i][1], bo[i][2], 1,
+        '<ellipse cx="2" cy="3" rx="32" ry="13" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
+        '<path d="M-32 0C-32-12-12-16 4-15C22-14 34-8 32 2C30 12 10 15-8 14C-24 13-32 11-32 0Z" fill="#5a2418"/>' +
+        '<path d="M-27 0C-27-9-10-12 3-11C18-10 27-6 26 2C24 9 8 12-6 11C-20 10-27 8-27 0Z" fill="#a54a36"/>' +
+        '<path d="M-16-1C-4-6 8-5 18-1" stroke="#e9a090" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>');
+    }
+    var cha = [[-112, -6], [112, -2]];
+    for (i = 0; i < cha.length; i++) inner += bnG(sx + cha[i][0], sy + cha[i][1], 0, 1,
+      '<ellipse cx="2" cy="3" rx="22" ry="9" fill="#000" opacity=".25" filter="' + bnU(p, 'b2') + '"/><ellipse rx="22" ry="10" fill="#d9a35d"/><ellipse cy="-1" rx="17" ry="7" fill="#f1cd8c"/><circle cx="-6" cy="-1" r="1.5" fill="#b8793a"/><circle cx="5" cy="1" r="1.5" fill="#b8793a"/><circle cx="-1" cy="-3" r="1.3" fill="#b8793a"/>');
+    for (i = 0; i < 4; i++) inner += '<ellipse cx="' + (sx - 70 + i * 54) + '" cy="' + (sy + 20 - (i % 2) * 8) + '" rx="20" ry="6" fill="none" stroke="#b64fa6" stroke-width="3.4" opacity=".92" transform="rotate(' + (i * 10 - 12) + ' ' + (sx - 70 + i * 54) + ' ' + sy + ')"/>';
+    for (i = 0; i < 16; i++) inner += '<ellipse cx="' + bnR(sx + (bnRnd() * 2 - 1) * ax * .85) + '" cy="' + bnR(sy + (bnRnd() * 2 - 1) * ay * .8) + '" rx="' + bnR(3 + bnRnd() * 3) + '" ry="' + bnR(1.8 + bnRnd() * 1.6) + '" fill="#ff5a1f" opacity=".85"/>';
+    inner += bnScallions(sx, sy, ax, ay, 20);
+    var ex = bnDefs(p, bnRad(p + 'sp', .4, .35, .8, bnStop(0, '#ff8a3a') + bnStop(.55, '#e5481a') + bnStop(1, '#a0220c')));
+    s = ex + bnSteam(p, [200, 272, 346], 172, 150);
+    /* đĩa rau sống phía sau-trái */
+    s += '<ellipse cx="108" cy="352" rx="92" ry="26" fill="#000" opacity=".28" filter="' + bnU(p, 'bl') + '" transform="translate(8 8)"/>' +
+      '<ellipse cx="108" cy="346" rx="92" ry="27" fill="' + bnU(p, 'pr') + '"/><ellipse cx="108" cy="347" rx="80" ry="21" fill="#eef2f9"/>';
+    for (i = 0; i < 26; i++) {
+      var ang = bnRnd() * 6.28, rr = Math.sqrt(bnRnd()) * 62, qx = 108 + Math.cos(ang) * rr, qy = 344 + Math.sin(ang) * rr * .26, pur = bnRnd() < .45;
+      s += '<path d="M' + bnR(qx) + ' ' + bnR(qy) + 'q' + bnR(8 + bnRnd() * 10) + ' ' + bnR(-10 - bnRnd() * 8) + ' ' + bnR(14 + bnRnd() * 10) + ' ' + bnR(-2 + bnRnd() * 4) + '" stroke="' + (pur ? '#c06ab8' : (bnRnd() < .5 ? '#7ccf54' : '#e9f3c9')) + '" stroke-width="3.4" fill="none" stroke-linecap="round"/>';
+    }
+    s += bnBowl(p, { cx: cx, cy: cy, rx: rx, ry: ry, d: d, band: '#5a2fc4' }, inner);
+    s += bnChop(p, 330, 232, 536, 104, 15);
+    s += bnLeaf(p, 372, 268, -10, .8) + bnLeaf(p, 396, 280, 24, .72) + bnLeaf(p, 346, 276, -42, .66);
+    s += bnLime(p, 466, 392, 10, 1.1) + bnChili(412, 414, 6, 1.05);
+    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
+  }
+
+  /* đĩa sứ bầu dục (nhìn chéo từ trên xuống) */
+  function bnPlate(p, cx, cy, rx, ry, band) {
+    return '<ellipse cx="' + cx + '" cy="' + (cy + 16) + '" rx="' + bnR(rx * 1.04) + '" ry="' + bnR(ry * 1.02) + '" fill="#000" opacity=".34" filter="' + bnU(p, 'bl') + '" transform="translate(14 8)"/>' +
+      '<ellipse cx="' + cx + '" cy="' + (cy + 9) + '" rx="' + rx + '" ry="' + ry + '" fill="#b9c5da"/>' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + bnU(p, 'pr') + '"/>' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + bnR(rx * .93) + '" ry="' + bnR(ry * .92) + '" fill="none" stroke="' + band + '" stroke-width="5"/>' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + bnR(rx * .93) + '" ry="' + bnR(ry * .92) + '" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="1 13" stroke-linecap="round"/>' +
+      '<ellipse cx="' + cx + '" cy="' + (cy + 2) + '" rx="' + bnR(rx * .82) + '" ry="' + bnR(ry * .8) + '" fill="#f5f8fc"/>' +
+      '<ellipse cx="' + cx + '" cy="' + (cy + 3) + '" rx="' + bnR(rx * .82) + '" ry="' + bnR(ry * .8) + '" fill="none" stroke="#c9d4e6" stroke-width="2.4"/>';
+  }
+
+  /* ---- 3. CƠM TẤM SÀI GÒN ---- */
+  function bnArtComTam(p) {
+    var s, i, x, y;
+    bnSeed = 31;
+    s = bnDefs(p,
+      bnRad(p + 'rc', .4, .3, .8, bnStop(0, '#ffffff') + bnStop(.7, '#f6f1e4') + bnStop(1, '#d9d0bb')) +
+      bnLin(p + 'sn', 0, 0, 1, 1, bnStop(0, '#d98a3c') + bnStop(.5, '#a8501c') + bnStop(1, '#6b2a0e')) +
+      bnRad(p + 'eg', .4, .35, .7, bnStop(0, '#ffe27a') + bnStop(1, '#f4a21f')) +
+      bnLin(p + 'ct', 0, 0, 0, 1, bnStop(0, '#f7d98a') + bnStop(1, '#c98f33')));
+    s += bnSteam(p, [210, 270, 330], 170, 120);
+    s += bnPlate(p, 284, 276, 252, 112, '#e8441f');
+    /* chả trứng hấp (phía sau) */
+    s += bnG(210, 224, -6, 1,
+      '<path d="M-74-6L66-14L82 30L-58 40Z" fill="#7d4a1d" transform="translate(4 8)" opacity=".5"/>' +
+      '<path d="M-74-8L66-16L82 22L-58 32Z" fill="url(#' + p + 'ct)"/>' +
+      '<path d="M-74-8L-58 32L-58 44L-74 6Z" fill="#a6702a"/><path d="M-58 32L82 22L82 34L-58 44Z" fill="#8c5a1f"/>' +
+      '<path d="M-66-2L70-10M-62 8L74 0M-58 18L78 10" stroke="#fff3c9" stroke-width="3" opacity=".6"/>' +
+      '<path d="M-40-10L-26 30M0-12L12 27M36-14L48 24" stroke="#e08d2b" stroke-width="2.4" opacity=".7"/>');
+    /* cơm */
+    s += '<ellipse cx="190" cy="298" rx="104" ry="46" fill="#000" opacity=".24" filter="' + bnU(p, 'b2') + '"/>' +
+      '<path d="M86 296C86 240 150 206 202 210C256 214 296 244 292 292C288 330 232 346 188 344C130 342 86 330 86 296Z" fill="' + bnU(p, 'rc') + '"/>';
+    for (i = 0; i < 90; i++) {
+      x = 100 + bnRnd() * 182; y = 218 + bnRnd() * 116;
+      if (Math.pow((x - 190) / 98, 2) + Math.pow((y - 280) / 62, 2) < .92) s += '<ellipse cx="' + bnR(x) + '" cy="' + bnR(y) + '" rx="3.6" ry="1.6" fill="#fff" stroke="#e1d9c4" stroke-width=".6" transform="rotate(' + Math.round(bnRnd() * 180) + ' ' + bnR(x) + ' ' + bnR(y) + ')"/>';
+    }
+    s += '<path d="M118 262C140 238 190 226 236 236" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".7" filter="' + bnU(p, 'b2') + '"/>';
+    /* mỡ hành */
+    for (i = 0; i < 26; i++) {
+      x = 120 + bnRnd() * 140; y = 232 + bnRnd() * 70;
+      if (Math.pow((x - 190) / 84, 2) + Math.pow((y - 268) / 44, 2) < 1) s += '<ellipse cx="' + bnR(x) + '" cy="' + bnR(y) + '" rx="4.6" ry="2.4" fill="#37b34f"/><ellipse cx="' + bnR(x) + '" cy="' + bnR(y - .5) + '" rx="2.2" ry="1" fill="#d5f59a"/>';
+    }
+    /* bì */
+    s += '<g transform="translate(280 332)" fill="none" stroke-linecap="round">';
+    for (i = 0; i < 22; i++) s += '<path d="M' + bnR(-28 + bnRnd() * 56) + ' ' + bnR(-12 + bnRnd() * 24) + 'q' + bnR(-10 + bnRnd() * 20) + ' ' + bnR(-8 + bnRnd() * 16) + ' ' + bnR(-14 + bnRnd() * 28) + ' ' + bnR(-6 + bnRnd() * 12) + '" stroke="' + (i % 3 ? '#f1d9a6' : '#d9b36d') + '" stroke-width="3.6"/>';
+    s += '</g>';
+    /* sườn nướng */
+    s += bnG(378, 280, -14, 1,
+      '<ellipse cx="6" cy="40" rx="118" ry="24" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
+      '<path d="M-112 8C-116-36-60-58 0-58C60-58 118-36 116 6C114 46 60 62 0 62C-60 62-108 44-112 8Z" fill="#5b230c"/>' +
+      '<path d="M-106 4C-110-32-58-52 0-52C58-52 110-32 108 4C106 40 58 54 0 54C-58 54-102 38-106 4Z" fill="' + bnU(p, 'sn') + '"/>' +
+      '<path d="M-92-10C-60-40 20-46 80-30" stroke="#ffd29a" stroke-width="9" stroke-linecap="round" fill="none" opacity=".55" filter="' + bnU(p, 'b2') + '"/>' +
+      '<g stroke="#2a0e04" stroke-width="7" stroke-linecap="round" opacity=".7"><path d="M-70-20L-54 30M-34-30L-18 40M2-34L18 42M38-30L52 36M72-18L84 24"/></g>' +
+      '<g stroke="#ffb46a" stroke-width="2" stroke-linecap="round" opacity=".6"><path d="M-84-4L-70 22M-52-14L-40 38M-16-18L-4 40M20-16L32 38M54-12L66 30"/></g>' +
+      '<ellipse cx="-96" cy="6" rx="14" ry="10" fill="#f7ecd4" stroke="#d9c9a4" stroke-width="2"/><ellipse cx="-97" cy="5" rx="6" ry="4" fill="#fff"/>' +
+      '<circle cx="-14" cy="-28" r="3" fill="#ffe0b4" opacity=".8"/><circle cx="40" cy="-22" r="2.4" fill="#ffe0b4" opacity=".8"/><circle cx="64" cy="10" r="2.6" fill="#ffe0b4" opacity=".8"/>');
+    /* trứng ốp la */
+    s += bnG(418, 340, 8, 1,
+      '<ellipse cx="3" cy="8" rx="46" ry="19" fill="#000" opacity=".25" filter="' + bnU(p, 'b2') + '"/>' +
+      '<path d="M-46 0C-48-14-24-20-6-18C14-22 44-14 46 2C48 16 22 22 2 20C-20 24-44 14-46 0Z" fill="#fff"/>' +
+      '<path d="M-46 0C-48-14-24-20-6-18C14-22 44-14 46 2" stroke="#e8e2d2" stroke-width="2" fill="none"/>' +
+      '<ellipse cx="2" cy="0" rx="17" ry="12" fill="' + bnU(p, 'eg') + '"/><ellipse cx="-4" cy="-4" rx="6" ry="3.6" fill="#fff" opacity=".7"/>');
+    /* dưa leo + cà chua */
+    for (i = 0; i < 4; i++) s += bnG(110 + i * 26, 366 + (i % 2) * 6, 0, 1,
+      '<ellipse cx="2" cy="4" rx="16" ry="9" fill="#000" opacity=".22" filter="' + bnU(p, 'b2') + '"/><ellipse rx="16" ry="10" fill="#1f9a40"/><ellipse rx="12.5" ry="7.4" fill="#d9f0a6"/><ellipse rx="8" ry="4.6" fill="#b7de78"/><circle cx="-3" cy="-1" r="1.2" fill="#fff"/><circle cx="3" cy="1" r="1.2" fill="#fff"/>');
+    for (i = 0; i < 3; i++) s += bnG(236 + i * 30, 376 - (i % 2) * 4, 0, 1,
+      '<ellipse cx="2" cy="4" rx="17" ry="10" fill="#000" opacity=".22" filter="' + bnU(p, 'b2') + '"/><ellipse rx="17" ry="11" fill="#d8261b"/><ellipse rx="12.5" ry="7.4" fill="#ff6a50"/><path d="M-9 0H9M0-6V6" stroke="#ffd0c2" stroke-width="1.6"/>');
+    /* chén nước mắm */
+    s += bnG(500, 372, 0, 1,
+      '<ellipse cx="4" cy="22" rx="42" ry="12" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
+      '<path d="M-40-4C-38 20-24 30 0 30C24 30 38 20 40-4Z" fill="' + bnU(p, 'pb') + '"/><path d="M-30 12C-12 20 12 20 30 12" stroke="#2457c9" stroke-width="5" fill="none"/>' +
+      '<ellipse cx="0" cy="-4" rx="40" ry="13" fill="' + bnU(p, 'pr') + '"/><ellipse cx="0" cy="-3" rx="33" ry="9.4" fill="#d98a2b"/><ellipse cx="-6" cy="-5" rx="14" ry="3.4" fill="#ffd27a" opacity=".7"/>' +
+      '<circle cx="12" cy="-3" r="3" fill="#ee3a2c"/><circle cx="-14" cy="-2" r="2" fill="#fff0c4"/>');
+    s += bnLeaf(p, 54, 340, -58, .8) + bnLeaf(p, 76, 330, -26, .7);
+    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
+  }
+
+  /* ---- 4. ƯU ĐÃI · VOUCHER ---- */
+  function bnCoin(p, x, y, r, rot) {
+    return bnG(x, y, rot || 0, 1,
+      '<ellipse cx="' + bnR(r * .12) + '" cy="' + bnR(r * .9) + '" rx="' + bnR(r * 1.05) + '" ry="' + bnR(r * .3) + '" fill="#000" opacity=".28" filter="' + bnU(p, 'b2') + '"/>' +
+      '<circle r="' + r + '" fill="#b7791a"/><circle r="' + bnR(r - 2.4) + '" fill="' + bnU(p, 'gd') + '"/>' +
+      '<circle r="' + bnR(r * .72) + '" fill="none" stroke="#a66d12" stroke-width="2.4" opacity=".8"/>' +
+      '<circle r="' + bnR(r * .72) + '" fill="none" stroke="#fff3b0" stroke-width="1.2" transform="translate(-1 -1)" opacity=".9"/>' +
+      '<path d="M0 ' + bnR(-r * .42) + 'L' + bnR(r * .13) + ' ' + bnR(-r * .1) + 'L' + bnR(r * .42) + ' ' + bnR(-r * .08) + 'L' + bnR(r * .2) + ' ' + bnR(r * .12) + 'L' + bnR(r * .27) + ' ' + bnR(r * .4) + 'L0 ' + bnR(r * .24) + 'L' + bnR(-r * .27) + ' ' + bnR(r * .4) + 'L' + bnR(-r * .2) + ' ' + bnR(r * .12) + 'L' + bnR(-r * .42) + ' ' + bnR(-r * .08) + 'L' + bnR(-r * .13) + ' ' + bnR(-r * .1) + 'Z" fill="#fff0a8" stroke="#a66d12" stroke-width="1.4" stroke-linejoin="round"/>' +
+      '<path d="M' + bnR(-r * .8) + ' ' + bnR(-r * .3) + 'A' + bnR(r * .86) + ' ' + bnR(r * .86) + ' 0 0 1 ' + bnR(-r * .2) + ' ' + bnR(-r * .82) + '" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".75"/>');
+  }
+  function bnLotus(p, x, y, s, c1, c2) {
+    var o = '', i, a = [-62, -34, 34, 62, -14, 14, 0], sc = [.78, .9, .9, .78, 1.02, 1.02, 1.1];
+    o += '<ellipse cx="0" cy="8" rx="64" ry="14" fill="#000" opacity=".22" filter="' + bnU(p, 'b2') + '"/>';
+    for (i = 0; i < a.length; i++) o += '<g transform="rotate(' + a[i] + ') scale(' + sc[i] + ')"><path d="M0 0C-26-16-30-64 0-96C30-64 26-16 0 0Z" fill="' + (i < 4 ? c2 : c1) + '" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/><path d="M0-10C-8-30-8-58 0-80" stroke="rgba(255,255,255,.55)" stroke-width="2" fill="none"/></g>';
+    return bnG(x, y, 0, s, o);
+  }
+  function bnArtVoucher(p) {
+    var s, i;
+    bnSeed = 41;
+    s = bnDefs(p,
+      bnRad(p + 'gd', .35, .3, .85, bnStop(0, '#fff3a6') + bnStop(.55, '#ffc928') + bnStop(1, '#e08a0c')) +
+      bnLin(p + 'tk', 0, 0, 1, 1, bnStop(0, '#fff7c9') + bnStop(.35, '#ffd84a') + bnStop(1, '#ff9d1c')) +
+      bnLin(p + 'nl', 0, 0, 1, 1, bnStop(0, '#f6e0a6') + bnStop(.55, '#e2b867') + bnStop(1, '#a9742d')));
+    /* sen phía sau */
+    s += bnLotus(p, 118, 372, 1.15, '#ff7aa8', '#ff9fc2');
+    /* nón lá */
+    s += bnG(470, 168, 14, 1,
+      '<ellipse cx="6" cy="92" rx="104" ry="20" fill="#000" opacity=".25" filter="' + bnU(p, 'bl') + '"/>' +
+      '<path d="M-104 80C-90 30-40-30 0-70C40-30 90 30 104 80C60 104-60 104-104 80Z" fill="' + bnU(p, 'nl') + '"/>' +
+      '<g stroke="#8b5a22" stroke-width="1.6" opacity=".55" fill="none"><path d="M-84 60C-40 80 40 80 84 60M-70 38C-30 54 30 54 70 38M-52 16C-20 28 20 28 52 16M-30-8C-10 0 10 0 30-8"/><path d="M0-70L-60 96M0-70L-24 100M0-70L24 100M0-70L60 96"/></g>' +
+      '<path d="M-98 82C-60 104 60 104 98 82" stroke="#e8441f" stroke-width="7" fill="none"/>' +
+      '<path d="M-60 60C-30 20-10-20 0-60" stroke="#fff" stroke-width="9" stroke-linecap="round" fill="none" opacity=".35" filter="' + bnU(p, 'b2') + '"/>');
+    /* vé voucher nghiêng */
+    var tk = 'M-176-86H176V-28A22 22 0 0 0 176 28V86H-176V28A22 22 0 0 0-176-28Z';
+    s += bnG(268, 232, -9, 1,
+      '<path d="' + tk + '" fill="#000" opacity=".3" filter="' + bnU(p, 'bl') + '" transform="translate(12 24)"/>' +
+      '<path d="' + tk + '" fill="#d9780d" transform="translate(0 7)"/>' +
+      '<path d="' + tk + '" fill="' + bnU(p, 'tk') + '"/>' +
+      '<path d="M-160-72H160V-24A12 12 0 0 0 160 24V72H-160V24A12 12 0 0 0-160-24Z" fill="none" stroke="#e8441f" stroke-width="3" stroke-dasharray="9 7" stroke-linecap="round"/>' +
+      '<path d="M104-70V70" stroke="#e8441f" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/>' +
+      '<path d="M-168-70C-110-84-30-86 60-78" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".6" filter="' + bnU(p, 'b2') + '"/>' +
+      '<text x="-8" y="16" text-anchor="middle" class="bn-vt" font-size="54" fill="#c8230e">VOUCHER</text>' +
+      '<text x="-8" y="48" text-anchor="middle" class="bn-vs" font-size="18" fill="#7a2a08">Ưu đãi mỗi ngày</text>' +
+      '<text x="-8" y="-40" text-anchor="middle" class="bn-vs" font-size="16" fill="#7a2a08">Ăn Uống Thỏa Thích</text>' +
+      '<g transform="translate(140 0)"><circle r="31" fill="#e8441f"/><circle r="26" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M0-17L5-5L18-4L8 4L11 17L0 10L-11 17L-8 4L-18-4L-5-5Z" fill="#fff0a8"/></g>');
+    /* xu vàng */
+    s += bnCoin(p, 82, 388, 36, -10) + bnCoin(p, 132, 410, 30, 6) + bnCoin(p, 462, 392, 40, 12) + bnCoin(p, 512, 360, 26, -14) + bnCoin(p, 420, 114, 28, -18);
+    for (i = 0; i < 16; i++) s += '<circle cx="' + Math.round(20 + bnRnd() * 520) + '" cy="' + Math.round(14 + bnRnd() * 150) + '" r="' + bnR(3 + bnRnd() * 4) + '" fill="' + ['#fff0a8', '#ff7aa8', '#7ee0ff', '#fff'][i % 4] + '" opacity=".9"/>';
+    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
+  }
+
+  /* ---- 5. GỎI CUỐN TÔM THỊT ---- */
+  function bnRoll(p, x, y, rot, len) {
+    var h = 31, i, s = '', sx;
+    s += '<ellipse cx="6" cy="' + (h + 8) + '" rx="' + (len / 2 + 6) + '" ry="12" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>';
+    s += '<rect x="' + (-len / 2) + '" y="' + (-h) + '" width="' + len + '" height="' + (h * 2) + '" rx="' + h + '" fill="' + bnU(p, 'rp') + '"/>';
+    /* nhân thấy qua lớp bánh tráng */
+    s += '<clipPath id="' + p + 'rc' + x + '"><rect x="' + (-len / 2 + 4) + '" y="' + (-h + 3) + '" width="' + (len - 8) + '" height="' + (h * 2 - 6) + '" rx="' + (h - 4) + '"/></clipPath><g clip-path="' + bnU(p, 'rc' + x) + '">';
+    s += '<rect x="' + (-len / 2) + '" y="-30" width="' + len + '" height="22" fill="#7ccf54" opacity=".78"/>';
+    s += '<rect x="' + (-len / 2) + '" y="14" width="' + len + '" height="16" fill="#d8f3a2" opacity=".7"/>';
+    for (i = 0; i < 4; i++) {
+      sx = -len / 2 + 46 + i * ((len - 100) / 3);
+      s += '<path d="M' + bnR(sx - 24) + ' 12C' + bnR(sx - 22) + '-10 ' + bnR(sx + 20) + '-12 ' + bnR(sx + 26) + ' 10C' + bnR(sx + 14) + ' 4 ' + bnR(sx - 12) + ' 4 ' + bnR(sx - 24) + ' 12Z" fill="#ff8a5c"/>' +
+        '<path d="M' + bnR(sx - 20) + ' 6C' + bnR(sx - 4) + '-4 ' + bnR(sx + 12) + '-3 ' + bnR(sx + 22) + ' 7" stroke="#ffd0b0" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+        '<path d="M' + bnR(sx - 10) + ' 0V8M' + bnR(sx + 4) + '-2V8" stroke="#e0582c" stroke-width="1.6" opacity=".7"/>';
+    }
+    s += '<path d="M' + (-len / 2) + ' 2H' + (len / 2) + '" stroke="#fff" stroke-width="2" stroke-dasharray="14 9" opacity=".5"/>';
+    s += '</g>';
+    s += '<rect x="' + (-len / 2) + '" y="' + (-h) + '" width="' + len + '" height="' + (h * 2) + '" rx="' + h + '" fill="' + bnU(p, 'rt') + '"/>';
+    s += '<path d="M' + (-len / 2 + 36) + ' ' + (-h + 7) + 'H' + (len / 2 - 40) + '" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".7" filter="' + bnU(p, 'b2') + '"/>';
+    /* đầu cuộn: bún + rau */
+    s += '<ellipse cx="' + (-len / 2 + 6) + '" cy="0" rx="12" ry="' + (h - 2) + '" fill="#fffdf4" stroke="#e5dcc4" stroke-width="2"/>';
+    for (i = 0; i < 5; i++) s += '<path d="M' + (-len / 2 + 6) + ' ' + (-20 + i * 9) + 'c4-4 8 4 10 0" stroke="#e2d6b8" stroke-width="1.6" fill="none"/>';
+    s += '<ellipse cx="' + (-len / 2 + 8) + '" cy="-14" rx="6" ry="9" fill="#6ec44a"/>';
+    /* hẹ thò ra đầu bên kia */
+    s += '<g stroke="#5fb83c" stroke-width="5" stroke-linecap="round" fill="none"><path d="M' + (len / 2 - 8) + ' -4C' + (len / 2 + 22) + ' -10 ' + (len / 2 + 40) + ' -26 ' + (len / 2 + 52) + ' -30"/><path d="M' + (len / 2 - 8) + ' 4C' + (len / 2 + 20) + ' 6 ' + (len / 2 + 40) + ' 2 ' + (len / 2 + 56) + ' -4"/></g>';
+    return bnG(x, y, rot, 1, s);
+  }
+  function bnArtGoiCuon(p) {
+    var s, i, x, y;
+    bnSeed = 53;
+    s = bnDefs(p,
+      bnLin(p + 'rp', 0, 0, 0, 1, bnStop(0, '#fffdf6') + bnStop(.5, '#f1efe3') + bnStop(1, '#cdc8b0')) +
+      bnLin(p + 'rt', 0, 0, 0, 1, bnStop(0, '#ffffff', .5) + bnStop(.4, '#ffffff', .12) + bnStop(.75, '#f0eee0', .12) + bnStop(1, '#8c876c', .5)) +
+      bnLin(p + 'bn', 0, 0, 1, 1, bnStop(0, '#6ccb55') + bnStop(1, '#14803a')));
+    /* lá chuối làm nền */
+    s += '<ellipse cx="270" cy="372" rx="262" ry="64" fill="#000" opacity=".28" filter="' + bnU(p, 'bl') + '" transform="translate(10 10)"/>' +
+      '<path d="M8 330C8 270 120 236 280 236C440 236 552 270 552 330C552 392 440 424 280 424C120 424 8 392 8 330Z" fill="' + bnU(p, 'bn') + '"/>' +
+      '<path d="M20 330C20 276 130 246 280 246" stroke="#b9f08a" stroke-width="6" fill="none" opacity=".55" stroke-linecap="round" filter="' + bnU(p, 'b2') + '"/>' +
+      '<path d="M30 332H530" stroke="#0d6a30" stroke-width="3" opacity=".5"/>' +
+      '<g stroke="#0d6a30" stroke-width="1.6" opacity=".35"><path d="M70 332L120 270M130 332L186 256M200 332L250 250M280 332V244M360 332L310 250M430 332L376 256M490 332L440 272M70 332L124 396M130 332L190 410M200 332L252 416M360 332L308 416M430 332L370 412M490 332L436 392"/></g>';
+    s += bnLeaf(p, 28, 230, -34, 1.1) + bnLeaf(p, 62, 214, -66, .9);
+    s += bnRoll(p, 268, 252, -8, 292) + bnRoll(p, 292, 312, 4, 304) + bnRoll(p, 262, 372, -4, 296);
+    /* chén tương */
+    s += bnG(484, 162, 0, 1,
+      '<ellipse cx="6" cy="64" rx="62" ry="14" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
+      '<path d="M-58 0C-56 44-38 62 0 62C38 62 56 44 58 0Z" fill="' + bnU(p, 'pb') + '"/><path d="M-44 36C-20 50 20 50 44 36" stroke="#d63a2a" stroke-width="6" fill="none"/>' +
+      '<ellipse cx="0" cy="0" rx="58" ry="19" fill="' + bnU(p, 'pr') + '"/><ellipse cx="0" cy="1" rx="49" ry="14" fill="#8e3b1a"/><ellipse cx="-8" cy="-2" rx="22" ry="4.6" fill="#d98a52" opacity=".6"/>');
+    for (i = 0; i < 12; i++) { x = -36 + bnRnd() * 72; y = -8 + bnRnd() * 16; s += '<ellipse cx="' + (484 + bnR(x)) + '" cy="' + (162 + bnR(y)) + '" rx="3.2" ry="2.2" fill="' + (i % 3 ? '#e8c27a' : '#ffe9b3') + '"/>'; }
+    s += '<circle cx="506" cy="160" r="3.4" fill="#ee3a2c"/>';
+    s += bnChili(430, 246, -20, .9) + bnLime(p, 80, 128, -10, 1.0);
+    s += bnLeaf(p, 396, 148, -30, .7) + bnLeaf(p, 410, 136, -62, .64);
+    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
+  }
+
+  /* ---- 6. BÚN CHẢ HÀ NỘI ---- */
+  function bnArtBunCha(p) {
+    var s, i, x, y, inner, cha, nem;
+    bnSeed = 67;
+    /* nước chấm + chả nướng trong bát */
+    var cx = 392, cy = 232, rx = 150, ry = 46, d = 112, sx = cx, sy = cy + 5, ax = rx - 14, ay = ry - 9;
+    inner = '';
+    for (i = 0; i < 14; i++) inner += '<ellipse cx="' + bnR(sx + (bnRnd() * 2 - 1) * ax * .8) + '" cy="' + bnR(sy + (bnRnd() * 2 - 1) * ay * .7) + '" rx="' + bnR(10 + bnRnd() * 8) + '" ry="' + bnR(3 + bnRnd() * 2) + '" fill="#ffd7a1" opacity=".75" transform="rotate(' + Math.round(bnRnd() * 60 - 30) + ' ' + sx + ' ' + sy + ')"/>';
+    cha = [[-78, -4], [-22, 8], [34, -6], [86, 6], [8, -10]];
+    for (i = 0; i < cha.length; i++) inner += bnG(sx + cha[i][0], sy + cha[i][1], 0, 1,
+      '<ellipse cx="2" cy="3" rx="27" ry="12" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/><ellipse rx="27" ry="12.5" fill="#4a2410"/><ellipse cy="-1" rx="23" ry="10" fill="#8c4a22"/><ellipse cy="-2" rx="17" ry="6.6" fill="#b8693a"/>' +
+      '<circle cx="-9" cy="-1" r="2" fill="#2a1206"/><circle cx="5" cy="2" r="2.2" fill="#2a1206"/><circle cx="12" cy="-3" r="1.6" fill="#2a1206"/><ellipse cx="-8" cy="-6" rx="8" ry="2" fill="#ffd6a6" opacity=".5"/>');
+    inner += bnChiliRing(sx - 120, sy + 12, 5.5) + bnChiliRing(sx + 118, sy - 8, 5) + '<circle cx="' + (sx - 50) + '" cy="' + (sy + 20) + '" r="4.4" fill="#fff6dc"/><circle cx="' + (sx + 60) + '" cy="' + (sy + 18) + '" r="4" fill="#fff6dc"/>';
+    s = bnDefs(p, bnRad(p + 'sp', .4, .35, .85, bnStop(0, '#f6c768') + bnStop(.6, '#dc9331') + bnStop(1, '#a8601a')) +
+      bnLin(p + 'nm', 0, 0, 0, 1, bnStop(0, '#fbd176') + bnStop(.5, '#d98a2b') + bnStop(1, '#94500f')));
+    s += bnSteam(p, [330, 392, 454], 172, 120);
+    /* đĩa bún */
+    s += bnPlate(p, 168, 318, 168, 74, '#e8441f');
+    s += '<ellipse cx="168" cy="326" rx="108" ry="42" fill="#000" opacity=".18" filter="' + bnU(p, 'b2') + '"/>';
+    s += '<path d="M72 322C72 280 110 262 168 262C226 262 264 280 264 322C264 352 226 366 168 366C110 366 72 352 72 322Z" fill="#fffdf6"/>';
+    bnSeed = 71;
+    for (i = 0; i < 70; i++) {
+      x = 84 + bnRnd() * 168; y = 270 + bnRnd() * 92;
+      if (Math.pow((x - 168) / 92, 2) + Math.pow((y - 318) / 46, 2) < .96) s += '<path d="M' + bnR(x) + ' ' + bnR(y) + 'q' + bnR(10 + bnRnd() * 14) + ' ' + bnR(-5 + bnRnd() * 10) + ' ' + bnR(18 + bnRnd() * 14) + ' ' + bnR(-3 + bnRnd() * 6) + '" stroke="' + (i % 3 ? '#fff' : '#e6dcc2') + '" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    }
+    s += '<path d="M96 300C120 280 170 272 218 282" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".8" filter="' + bnU(p, 'b2') + '"/>';
+    /* rau sống */
+    s += bnLeaf(p, 104, 352, -50, .78) + bnLeaf(p, 128, 358, -18, .72) + bnLeaf(p, 232, 340, -140, .74) + bnLeaf(p, 214, 352, -170, .66);
+    /* bát nước chấm */
+    s += bnBowl(p, { cx: cx, cy: cy, rx: rx, ry: ry, d: d, band: '#2457c9' }, inner);
+    s += bnChop(p, 280, 250, 470, 120, 14);
+    /* nem rán */
+    nem = [[116, 168, -14], [196, 150, 8]];
+    for (i = 0; i < nem.length; i++) s += bnG(nem[i][0], nem[i][1], nem[i][2], 1,
+      '<ellipse cx="4" cy="26" rx="62" ry="10" fill="#000" opacity=".3" filter="' + bnU(p, 'b2') + '"/>' +
+      '<rect x="-60" y="-20" width="120" height="40" rx="20" fill="' + bnU(p, 'nm') + '"/>' +
+      '<path d="M-44-10C-20-16 20-16 44-10" stroke="#fff3c4" stroke-width="5" stroke-linecap="round" fill="none" opacity=".65" filter="' + bnU(p, 'b2') + '"/>' +
+      '<g fill="none" stroke="#b8651a" stroke-width="1.6" opacity=".55"><path d="M-30-18L-18 18M-6-20L6 20M18-20L30 18M40-16L48 16"/></g>' +
+      '<ellipse cx="-58" cy="0" rx="9" ry="19" fill="#e8b45a"/><ellipse cx="-58" cy="0" rx="5" ry="12" fill="#a8541a"/><circle cx="-59" cy="-3" r="2" fill="#7ccf54"/><circle cx="-57" cy="4" r="2" fill="#f0ece0"/>');
+    s += bnLime(p, 316, 396, -6, 1.0) + bnChili(372, 408, 4, 1.0);
+    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
+  }
+
+  /* ---- hoa văn Việt: gạch bông · trống đồng · sen (rất nhạt, nằm dưới chữ) ---- */
+  function bnPatTile(p) {
+    return '<svg class="bn-pat" width="100%" height="100%" aria-hidden="true" focusable="false"><defs><pattern id="' + p + 'gb" width="76" height="76" patternUnits="userSpaceOnUse">' +
+      '<g fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="38" cy="38" r="7"/>' +
+      '<path id="' + p + 'pt" d="M38 29C28 21 28 8 38 1C48 8 48 21 38 29Z"/><use href="#' + p + 'pt" transform="rotate(90 38 38)"/><use href="#' + p + 'pt" transform="rotate(180 38 38)"/><use href="#' + p + 'pt" transform="rotate(270 38 38)"/>' +
+      '<path d="M38 14L62 38L38 62L14 38Z" opacity=".8"/><path d="M0 14A14 14 0 0 0 14 0M76 14A14 14 0 0 1 62 0M0 62A14 14 0 0 1 14 76M76 62A14 14 0 0 0 62 76"/></g></pattern></defs>' +
+      '<rect width="100%" height="100%" fill="url(#' + p + 'gb)"/></svg>';
+  }
+  function bnPatDrum() {
+    var star = '', i, a, r;
+    for (i = 0; i < 28; i++) {
+      a = i * Math.PI / 14 - Math.PI / 2; r = i % 2 ? 22 : 56;
+      star += (i ? 'L' : 'M') + bnR(Math.cos(a) * r) + ' ' + bnR(Math.sin(a) * r);
+    }
+    return '<svg class="bn-pat bn-drum" viewBox="-200 -200 400 400" aria-hidden="true" focusable="false"><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">' +
+      '<circle r="192" stroke-width="3"/><circle r="176" stroke-width="12" stroke-dasharray="3 9"/><circle r="156" stroke-width="2"/>' +
+      '<circle r="138" stroke-width="18" stroke-dasharray="16 9"/><circle r="118" stroke-width="2"/><circle r="104" stroke-width="10" stroke-dasharray="1 10"/>' +
+      '<circle r="86" stroke-width="2"/><circle r="72" stroke-width="2"/><path d="' + star + 'Z" stroke-width="3"/><circle r="12" stroke-width="3"/></g></svg>';
+  }
+  function bnPatLotus() {
+    var o = '', a = [-64, -34, -8, 20, 48], i;
+    for (i = 0; i < a.length; i++) o += '<path transform="rotate(' + a[i] + ')" d="M0 0C-24-14-28-60 0-92C28-60 24-14 0 0Z"/>';
+    return '<svg class="bn-pat bn-lotus" viewBox="-110 -110 220 150" aria-hidden="true" focusable="false"><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + o +
+      '<path d="M-96 18C-60 30 60 30 96 18M-70 32C-40 42 40 42 70 32"/></g></svg>';
+  }
+
+  /* ---- DỮ LIỆU 6 BANNER (sửa chữ ở đây) ---- */
+  var BANNERS = [
+    { id: 'pho', art: bnArtPho, pat: 'drum', dish: 'pho-bo', c1: '#b9260f', c2: '#ff7a1f', glow: '#ffd36b', fg: '#ffffff', btn: '#ffffff', btnFg: '#a8200c',
+      tag: 'Đặc sản Hà Nội', title: 'Phở Bò Hà Nội', sub: 'Nước dùng ninh xương suốt đêm, thơm quế hồi, thịt bò mềm tươi. Một tô nóng hổi đánh thức cả buổi sáng.', cta: 'Đặt phở ngay', to: '#/dish/pho-bo' },
+    { id: 'hue', art: bnArtHue, pat: 'lotus', dish: 'bun-bo-hue', c1: '#4423b0', c2: '#8a4dff', glow: '#e0c4ff', fg: '#ffffff', btn: '#ffd84a', btnFg: '#2b1a00',
+      tag: 'Đặc sản Huế', title: 'Bún Bò Huế', sub: 'Đậm đà sả ớt, giò heo mềm, chả cua thơm. Vị cay nồng khó quên của cố đô.', cta: 'Thưởng thức ngay', to: '#/dish/bun-bo-hue' },
+    { id: 'tam', art: bnArtComTam, pat: 'tile', dish: 'com-tam', c1: '#ffbf1f', c2: '#ff9013', glow: '#fff3b0', fg: '#2a1500', btn: '#141414', btnFg: '#ffffff',
+      tag: 'Đặc sản Sài Gòn', title: 'Cơm Tấm Sài Gòn', sub: 'Sườn nướng than hoa, bì, chả trứng hấp, mỡ hành thơm lừng và chén nước mắm chua ngọt.', cta: 'Đặt cơm tấm', to: '#/dish/com-tam' },
+    { id: 'vch', art: bnArtVoucher, pat: 'drum', voucher: true, c1: '#0a56cc', c2: '#1fb0ff', glow: '#c2f2ff', fg: '#ffffff', btn: '#ffd84a', btnFg: '#2b1a00',
+      tag: 'Ưu đãi mỗi ngày', title: 'Voucher Thưởng Xu', sub: 'Mỗi ngày có voucher mới. Nhận miễn phí để đổi lấy xu và XP, lên cấp nhanh hơn.', cta: 'Săn voucher ngay' },
+    { id: 'goi', art: bnArtGoiCuon, pat: 'lotus', dish: 'goi-cuon', c1: '#087048', c2: '#22c27a', glow: '#e3ffb8', fg: '#ffffff', btn: '#ffffff', btnFg: '#06583a',
+      tag: 'Tươi mát miền Nam', title: 'Gỏi Cuốn Tôm Thịt', sub: 'Bánh tráng mỏng, tôm hồng, rau thơm giòn, chấm tương đậu phộng béo ngậy.', cta: 'Đặt gỏi cuốn', to: '#/dish/goi-cuon' },
+    { id: 'cha', art: bnArtBunCha, pat: 'tile', dish: 'bun-cha', c1: '#ad1248', c2: '#ff4f7b', glow: '#ffc9a8', fg: '#ffffff', btn: '#ffffff', btnFg: '#a10f40',
+      tag: 'Đặc sản Hà Nội', title: 'Bún Chả Hà Nội', sub: 'Chả nướng than hoa thơm lừng, bún rối, rau sống và bát nước chấm chua ngọt vừa vặn.', cta: 'Đặt bún chả', to: '#/dish/bun-cha' }
+  ];
+
+  /* ---- HTML của banner ---- */
+  var BN_MS = 4500;
+  var bn = null;
+  function bnSlideHtml(b, i, clone) {
+    var p = 'b' + (clone ? 'c' : 'r') + i, d = b.dish ? DISH_BY_ID[b.dish] : null, n = BANNERS.length;
+    var pat = b.pat === 'tile' ? bnPatTile(p) : (b.pat === 'drum' ? bnPatDrum() : bnPatLotus());
+    var act = b.voucher ? 'data-act="vouchers"' : 'data-act="go" data-go="' + esc(b.to) + '"';
+    return '<div class="bn-slide pat-' + b.pat + (clone ? ' is-clone' : '') + '" role="group" aria-roledescription="slide" aria-label="' + (i + 1) + ' / ' + n + ': ' + esc(b.title) + '"' + (clone ? ' aria-hidden="true"' : '') +
+      ' style="--c1:' + b.c1 + ';--c2:' + b.c2 + ';--glow:' + b.glow + ';--fg:' + b.fg + ';--cb:' + b.btn + ';--cf:' + b.btnFg + '">' +
+      pat +
+      '<div class="bn-copy"><span class="bn-tag">' + ic('pin') + '<span>' + esc(b.tag) + '</span></span>' +
+      '<h2 class="bn-title">' + esc(b.title) + '</h2><p class="bn-sub">' + esc(b.sub) + '</p>' +
+      '<div class="bn-act"><button type="button" class="bn-cta" ' + act + (clone ? ' tabindex="-1"' : '') + '><span>' + esc(b.cta) + '</span>' + ic('chevR') + '</button>' +
+      (d ? '<span class="bn-from">Chỉ từ <b>' + money(d.price) + '</b></span>' : '<span class="bn-from">Miễn phí mỗi ngày</span>') + '</div></div>' +
+      '<div class="bn-pic">' + b.art(p) + '</div></div>';
+  }
+  function bannerHtml() {
+    var n = BANNERS.length, i, s = '', dots = '', paused = !!ui.bnPaused, cur = clamp(ui.bn || 0, 0, n - 1);
+    s += bnSlideHtml(BANNERS[n - 1], n - 1, true);
+    for (i = 0; i < n; i++) {
+      s += bnSlideHtml(BANNERS[i], i, false);
+      dots += '<button type="button" class="bn-dot' + (i === cur ? ' on' : '') + '" data-act="bn-dot" data-i="' + i + '" aria-label="Xem banner ' + (i + 1) + ': ' + esc(BANNERS[i].title) + '"' + (i === cur ? ' aria-current="true"' : '') + '><i></i></button>';
+    }
+    s += bnSlideHtml(BANNERS[0], 0, true);
+    return '<section class="bn" id="bn" aria-roledescription="carousel" aria-label="Banner quảng cáo ẩm thực Việt Nam">' +
+      '<div class="bn-view" id="bn-view"><div class="bn-track" id="bn-track" aria-live="off">' + s + '</div>' +
+      '<button type="button" class="bn-arrow bn-prev" data-act="bn-prev" aria-label="Banner trước">' + ic('chevL', '', 2.6) + '</button>' +
+      '<button type="button" class="bn-arrow bn-next" data-act="bn-next" aria-label="Banner sau">' + ic('chevR', '', 2.6) + '</button></div>' +
+      '<div class="bn-bar"><div class="bn-dots" role="group" aria-label="Chọn banner">' + dots + '</div>' +
+      '<button type="button" class="bn-pause" data-act="bn-toggle" aria-pressed="' + paused + '" aria-label="' + (paused ? 'Bật tự động chuyển banner' : 'Tạm dừng tự động chuyển banner') + '">' + ic(paused ? 'play' : 'pause', '', 2.4) + '</button></div></section>';
+  }
+
+  /* ---- ĐIỀU KHIỂN SLIDER ---- */
+  function bnIdx() { return ((bn.pos - 1) % bn.n + bn.n) % bn.n; }
+  function bnApply(animate, dx) {
+    var t = bn.track;
+    t.style.transition = (animate && !reduceMotion) ? 'transform .62s cubic-bezier(.22,.8,.22,1)' : 'none';
+    t.style.transform = 'translate3d(' + (dx ? 'calc(' + (-bn.pos * 100) + '% + ' + dx + 'px)' : (-bn.pos * 100) + '%') + ',0,0)';
+  }
+  function bnCur() {
+    var n = bn.n, p = bn.pos, twin = p === 0 ? n : (p === n + 1 ? 1 : (p === 1 ? n + 1 : (p === n ? 0 : -1)));
+    bn.slides.forEach(function (s, k) { s.classList.toggle('on', k === p || k === twin); });
+  }
+  function bnMark() {
+    bn.slides.forEach(function (s, k) {
+      var on = k === bn.pos;
+      if (on) s.removeAttribute('inert'); else s.setAttribute('inert', '');
+      $$('button', s).forEach(function (b) { if (on) b.removeAttribute('tabindex'); else b.setAttribute('tabindex', '-1'); });
+    });
+  }
+  function bnDots() {
+    var i = bnIdx();
+    bn.dots.forEach(function (d, k) {
+      d.classList.toggle('on', k === i);
+      if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
+      d.style.setProperty('--p', '0');
+    });
+    ui.bn = i; bn.shown = -1;
+  }
+  function bnSettle() {
+    if (!bn) return;
+    if (bn.busy) { clearTimeout(bn.busy); bn.busy = 0; }
+    if (bn.pos <= 0) bn.pos = bn.n; else if (bn.pos >= bn.n + 1) bn.pos = 1;
+    bnApply(false); bnCur(); bnMark(); bnDots();
+  }
+  function bnGoto(pos, user) {
+    if (!bn) return;
+    if (bn.busy) bnSettle();
+    bn.pos = pos; bn.el = 0;
+    bn.root.classList.add('live');
+    bnCur(); bnApply(true); bnDots();
+    if (user) bn.touched = true;
+    if (reduceMotion) bnSettle();
+    else bn.busy = setTimeout(bnSettle, 680);
+  }
+  function bnStep(dir, user) { if (bn) bnGoto(bn.pos + dir, user); }
+  function bnRunning() { return bn && !bn.user && !bn.hover && !bn.focusIn && !bn.drag && !bn.busy && bn.vis && !document.hidden; }
+  function bnLoop(t) {
+    if (!bn) return;
+    bn.raf = requestAnimationFrame(bnLoop);
+    var dt = bn.last ? Math.min(t - bn.last, 120) : 0, a = bn.dots[bnIdx()], v;
+    bn.last = t;
+    if (bnRunning()) {
+      bn.el += dt;
+      if (bn.el >= BN_MS) { bn.el = 0; bnStep(1, false); return; }
+    }
+    v = bn.user ? 0 : bn.el / BN_MS;
+    if (a && Math.abs(v - bn.shown) > .004) { bn.shown = v; a.style.setProperty('--p', v.toFixed(3)); }
+  }
+  function bnLive() { if (bn) bn.track.setAttribute('aria-live', (bn.user || bn.hover || bn.focusIn || bn.touched) ? 'polite' : 'off'); }
+  function bnToggle() {
+    if (!bn) return;
+    bn.user = !bn.user; ui.bnPaused = bn.user;
+    var b = $('.bn-pause', bn.root);
+    b.setAttribute('aria-pressed', String(bn.user));
+    b.setAttribute('aria-label', bn.user ? 'Bật tự động chuyển banner' : 'Tạm dừng tự động chuyển banner');
+    b.innerHTML = ic(bn.user ? 'play' : 'pause', '', 2.4);
+    bn.root.classList.toggle('is-paused', bn.user);
+    bnLive();
+  }
+  function bnInit() {
+    bnDestroy();
+    var root = $('#bn');
+    if (!root) return;
+    var view = $('#bn-view', root), n = BANNERS.length;
+    bn = { root: root, view: view, track: $('#bn-track', root), slides: $$('.bn-slide', root), dots: $$('.bn-dot', root), n: n,
+      pos: clamp(ui.bn || 0, 0, n - 1) + 1, el: 0, shown: -1, last: 0, raf: 0, busy: 0, hover: false, focusIn: false, user: !!ui.bnPaused, vis: true, drag: null, dragged: false, touched: false, io: null };
+    root.classList.toggle('is-paused', bn.user);
+    bnApply(false); bnCur(); bnMark(); bnDots();
+
+    view.addEventListener('pointerdown', function (e) {
+      if (!bn || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.bn-arrow')) return;
+      bn.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, dx: 0, on: false, type: e.pointerType };
+    });
+    view.addEventListener('pointermove', function (e) {
+      var d = bn && bn.drag, dx, dy;
+      if (!d || e.pointerId !== d.id) return;
+      dx = e.clientX - d.x0; dy = e.clientY - d.y0;
+      if (!d.on) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { bn.drag = null; return; }
+        if (Math.abs(dx) < 7) return;
+        d.on = true;
+        if (bn.busy) bnSettle();
+        try { view.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+        view.classList.add('is-drag');
+      }
+      d.dx = dx; bnApply(false, dx);
+    });
+    function endDrag(e, cancel) {
+      var d = bn && bn.drag, w, v;
+      if (!d || e.pointerId !== d.id) return;
+      bn.drag = null;
+      if (!d.on) return;
+      view.classList.remove('is-drag');
+      try { view.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+      bn.dragged = true;
+      setTimeout(function () { if (bn) bn.dragged = false; }, 60);
+      w = view.clientWidth || 1; v = d.dx / Math.max(1, e.timeStamp - d.t0);
+      if (!cancel && (Math.abs(d.dx) > Math.max(44, w * .16) || (Math.abs(v) > .4 && Math.abs(d.dx) > 24))) bnGoto(bn.pos + (d.dx < 0 ? 1 : -1), true);
+      else { bn.el = 0; bnApply(true); }
+    }
+    view.addEventListener('pointerup', function (e) { endDrag(e, false); });
+    view.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+    view.addEventListener('click', function (e) { if (bn && bn.dragged) { e.preventDefault(); e.stopPropagation(); bn.dragged = false; } }, true);
+    view.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    view.addEventListener('scroll', function () { view.scrollLeft = 0; });
+    root.addEventListener('pointerenter', function (e) { if (bn && e.pointerType === 'mouse') { bn.hover = true; root.classList.add('is-hover'); bnLive(); } });
+    root.addEventListener('pointerleave', function (e) { if (bn && e.pointerType === 'mouse') { bn.hover = false; root.classList.remove('is-hover'); bnLive(); } });
+    root.addEventListener('focusin', function (e) { var k = false; try { k = e.target.matches(':focus-visible'); } catch (x) { k = false; } if (bn && k) { bn.focusIn = true; bnLive(); } });
+    root.addEventListener('focusout', function () { if (bn) { bn.focusIn = false; bnLive(); } });
+    root.addEventListener('keydown', function (e) {
+      if (!bn || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); bnStep(-1, true); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); bnStep(1, true); }
+    });
+    if (window.IntersectionObserver) {
+      bn.io = new IntersectionObserver(function (es) { if (bn) bn.vis = es[es.length - 1].isIntersecting; }, { threshold: .2 });
+      bn.io.observe(root);
+    }
+    bn.raf = requestAnimationFrame(bnLoop);
+  }
+  function bnDestroy() {
+    if (!bn) return;
+    cancelAnimationFrame(bn.raf);
+    if (bn.busy) clearTimeout(bn.busy);
+    if (bn.io) { try { bn.io.disconnect(); } catch (e) { /* bỏ qua */ } }
+    bn = null;
+  }
+
+  /* ---- VOUCHER NGÀY (nút "Săn voucher ngay"): mỗi ngày nhận 1 lần mỗi voucher, thưởng xu + XP ---- */
+  var VCH = [
+    { id: 'v1', e: '🥢', name: 'Voucher Khai Vị', desc: 'Khởi động bụng đói', xp: 5, coins: 20 },
+    { id: 'v2', e: '🍜', name: 'Voucher Thực Khách', desc: 'Dành cho người sành ăn', xp: 10, coins: 35 },
+    { id: 'v3', e: '🎁', name: 'Voucher Đại Tiệc', desc: 'Phần quà lớn của ngày', xp: 20, coins: 60 }
+  ];
+  var VCH_BY = {};
+  VCH.forEach(function (v) { VCH_BY[v.id] = v; });
+  function vchGot() { var v = S.game.vch; return (v && v.date === dkey(Date.now())) ? v.got : {}; }
+  function vchHtml() {
+    var got = vchGot(), left = VCH.filter(function (v) { return !got[v.id]; }).length;
+    return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng">' + ic('x') + '</button>' +
+      '<h2>' + ic('coin') + ' Voucher hôm nay</h2>' +
+      '<p class="vch-note">' + (left ? 'Nhận miễn phí để cộng xu và XP. Còn <b>' + left + '</b> voucher chưa nhận.' : 'Bạn đã nhận hết voucher hôm nay. Mai có voucher mới nhé!') + '</p>' +
+      '<div class="vch-list">' + VCH.map(function (v) {
+        var on = !!got[v.id];
+        return '<div class="vch' + (on ? ' is-got' : '') + '"><span class="vch-e" aria-hidden="true">' + v.e + '</span>' +
+          '<span class="vch-t"><b>' + esc(v.name) + '</b><small>' + esc(v.desc) + '</small><span class="vch-rw">' + rwHtml(v.xp, v.coins) + '</span></span>' +
+          '<button type="button" class="btn btn-sm ' + (on ? 'btn-green' : 'btn-pink') + '" data-act="vch-get" data-id="' + v.id + '"' + (on ? ' disabled' : '') + '>' + (on ? ic('check') + '<span>Đã nhận</span>' : '<span>Nhận</span>') + '</button></div>';
+      }).join('') + '</div>';
+  }
+  function openVouchers() { openModal(vchHtml(), function () { setTimeout(pumpModals, 320); }); }
+  function claimVoucher(id) {
+    var v = VCH_BY[id], g = S.game, today = dkey(Date.now()), m = $('#modal-root .modal');
+    if (!v) return;
+    if (!g.vch || g.vch.date !== today) g.vch = { date: today, got: {} };
+    if (g.vch.got[id]) { toast('Voucher này bạn đã nhận hôm nay', 'warn'); return; }
+    g.vch.got[id] = 1;
+    addXp(v.xp, v.coins);
+    afterGain();
+    sfx('coin'); confetti();
+    toast('Đã nhận ' + v.name + ': +' + v.coins + ' xu, +' + v.xp + ' XP');
+    if (m) { m.innerHTML = vchHtml(); var x = $('.x', m); if (x) x.focus(); }
+  }
+
+  /* ==========================================================================
      17. ĐIỀU HƯỚNG
      ========================================================================== */
   var navStack = [], scrollMem = {};
@@ -3158,7 +3855,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   function render() {
-    stopTrack();
+    stopTrack(); bnDestroy();
     var r = parseRoute(), html = '';
     try {
       if (r.name === 'dish' && !DISH_BY_ID[r.arg]) { replaceTo('#/'); return; }
@@ -3182,7 +3879,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     appEl.innerHTML = html;
     ui.still = false;
     syncBadges(false);
-    if (r.name === 'home') renderVisit();
+    if (r.name === 'home') { renderVisit(); bnInit(); }
     if (r.name === 'orders') ui.ordSig = ordersSig();
     if (r.name === 'track') startTrack(findOrder(r.arg));
     otpUpdate();
@@ -3217,6 +3914,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
      ========================================================================== */
   var ACT = {
     go: function (el) { go(el.dataset.go); },
+    'bn-prev': function () { bnStep(-1, true); },
+    'bn-next': function () { bnStep(1, true); },
+    'bn-dot': function (el) { if (bn) bnGoto(clamp(parseInt(el.dataset.i, 10) || 0, 0, bn.n - 1) + 1, true); },
+    'bn-toggle': function () { bnToggle(); },
+    vouchers: function () { openVouchers(); },
+    'vch-get': function (el) { claimVoucher(el.dataset.id); },
     back: function () { goBack(); },
     reload: function () { location.reload(); },
     open: function (el) { go('#/dish/' + encodeURIComponent(el.dataset.id)); },
