@@ -31,8 +31,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   function runServiceWorker() {
-    var CACHE = 'aut-cache-v1';
-    var CORE = ['./', 'index.html', 'style.css', 'script.js'];
+    var CACHE = 'aut-cache-v2';
+    var CORE = ['./', 'index.html', 'style.css', 'script.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
     self.addEventListener('install', function (e) {
       e.waitUntil(
@@ -3189,10 +3189,16 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng mục lục">' + ic('x') + '</button>' +
       '<h2 class="mn-title"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Mục lục</h2>' +
       '<ul class="mn-list mn-top">' + mnGo('#/', 'home', 'Trang chủ', '') + '</ul>' +
+      installCard() +
       mnGroup('Tùy chỉnh', [
         mnAct('menu-panel', ' data-p="settings"', 'gear', 'Cài đặt', ''),
         mnAct('menu-panel', ' data-p="font"', 'type', 'Đổi phông chữ', ''),
         volHtml()
+      ]) +
+      mnGroup('Thông tin', [
+        mnGo('#/guide', 'info', 'Hướng dẫn', ''),
+        mnGo('#/privacy', 'lock', 'Quyền riêng tư', ''),
+        mnGo('#/terms', 'file', 'Điều khoản', '')
       ]);
   }
   function openMenu() {
@@ -3762,6 +3768,273 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ==========================================================================
+     16h. CÀI ĐẶT ỨNG DỤNG (PWA: ứng dụng web thật, trên Android là WebAPK — không phải lối tắt)
+     ========================================================================== */
+  var inst = { evt: null, done: false, brave: false };
+  function isStandalone() {
+    try {
+      if (window.navigator.standalone === true) return true;
+      if (!window.matchMedia) return false;
+      return ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; });
+    } catch (e) { return false; }
+  }
+  function envInfo() {
+    var ua = navigator.userAgent || '', pf = navigator.platform || '';
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(pf) && navigator.maxTouchPoints > 1);
+    var android = /Android/i.test(ua);
+    var br = 'chrome';
+    if (/Edg(e|A|iOS)?\//.test(ua)) br = 'edge';
+    else if (/OPR\/|OPT\/|OPiOS/.test(ua)) br = 'opera';
+    else if (/SamsungBrowser/.test(ua)) br = 'samsung';
+    else if (/Firefox|FxiOS/.test(ua)) br = 'firefox';
+    else if (/Safari\//.test(ua) && !/Chrome|CriOS|Chromium|Android/.test(ua)) br = 'safari';
+    else if (!/Chrome|CriOS|Chromium/.test(ua)) br = 'other';
+    var inapp = /FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|MicroMessenger|TikTok|musical_ly|Bytedance|Snapchat|Twitter/i.test(ua) ||
+      (android && /; wv\)/.test(ua)) || (ios && !/Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua));
+    return { ios: ios, android: android, br: br, inapp: inapp, file: location.protocol === 'file:' };
+  }
+  function installCard() {
+    if (isStandalone()) {
+      return '<div class="mn-install done" id="mn-install" role="status">' + mnIcon('okc') +
+        '<span class="mn-t"><b>Đã cài đặt ứng dụng</b><small>Bạn đang dùng bản ứng dụng trên thiết bị này.</small></span></div>';
+    }
+    return '<button type="button" class="mn-install' + (inst.done ? ' done' : '') + '" id="mn-install" data-act="install">' + mnIcon(inst.done ? 'okc' : 'download') +
+      '<span class="mn-t"><b>' + (inst.done ? 'Đã cài đặt ứng dụng' : 'Cài đặt ứng dụng') + '</b><small>' +
+      (inst.done ? 'Mở từ màn hình chính. Lỡ xóa rồi? Bấm để cài đặt lại.' : 'Dùng như app thật, mở nhanh, chạy cả khi mất mạng.') + '</small></span>' + ic('chevR', 'mn-go') + '</button>';
+  }
+  function paintInstall() {
+    var el = document.getElementById('mn-install');
+    if (el) el.outerHTML = installCard();
+  }
+  function chromeIntentUrl() {
+    var u = location.href.split('#')[0], m = u.match(/^(https?):\/\/(.*)$/);
+    return m ? 'intent://' + m[2] + '#Intent;scheme=' + m[1] + ';package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(u) + ';end' : '';
+  }
+  function dStep(list) { return '<ol class="doc-steps">' + list.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>'; }
+  function installHelpHtml() {
+    var e = envInfo(), lead = '', steps = [], note = '', chrome = false;
+    if (e.file) {
+      lead = 'Ứng dụng web chỉ cài đặt được khi trang chạy trên https.';
+      steps = ['Mở trang bằng đường link <b>https://</b> (ví dụ trang GitHub của bạn), không mở trực tiếp file trong máy.', 'Bấm lại <b>Cài đặt ứng dụng</b> trong Mục lục.'];
+    } else if (e.inapp) {
+      lead = 'Bạn đang mở trang bên trong một ứng dụng khác (Facebook, Zalo, TikTok…). Nơi này không cho cài đặt.';
+      steps = ['Bấm nút <b>⋮</b> hoặc <b>Mở bằng trình duyệt</b>, rồi chọn Chrome, Edge hoặc Safari.', 'Khi trang mở trong trình duyệt, vào Mục lục và bấm <b>Cài đặt ứng dụng</b>.'];
+      chrome = e.android;
+    } else if (e.ios) {
+      lead = 'Trên iPhone và iPad, ứng dụng web được thêm từ nút Chia sẻ của trình duyệt.';
+      steps = ['Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên hướng lên) ở thanh công cụ.', 'Cuộn xuống và chọn <b>Thêm vào Màn hình chính</b>.', 'Nếu có công tắc <b>Mở dưới dạng ứng dụng web</b>, hãy bật, rồi bấm <b>Thêm</b>.'];
+      note = e.br === 'safari' ? '' : 'Cần iOS 16.4 trở lên. Nếu không thấy mục này, hãy mở trang bằng Safari.';
+    } else if (e.android) {
+      if (inst.brave) {
+        lead = 'Brave trên Android hiện chỉ tạo lối tắt, không cài đặt được ứng dụng web APK thật.';
+        steps = ['Bấm <b>Mở bằng Chrome</b> bên dưới (hoặc mở trang này bằng Chrome, Edge).', 'Trong Chrome: bấm <b>⋮</b> → <b>Cài đặt ứng dụng</b> → <b>Cài đặt</b>.'];
+        note = 'Vẫn muốn lối tắt? Menu ⋮ của Brave → Thêm vào màn hình chính.';
+        chrome = true;
+      } else if (e.br === 'firefox') {
+        lead = 'Firefox có thể chỉ tạo lối tắt hoặc ứng dụng riêng của Firefox, không phải ứng dụng web APK thật.';
+        steps = ['Để có ứng dụng thật, bấm <b>Mở bằng Chrome</b> bên dưới (hoặc dùng Edge).', 'Trong Chrome: bấm <b>⋮</b> → <b>Cài đặt ứng dụng</b> → <b>Cài đặt</b>.'];
+        note = 'Vẫn muốn dùng Firefox? Menu ⋮ → Cài đặt.';
+        chrome = true;
+      } else {
+        lead = 'Trình duyệt sẽ tạo ứng dụng web thật (WebAPK), có biểu tượng riêng trong danh sách ứng dụng.';
+        steps = ['Bấm nút menu của trình duyệt (<b>⋮</b> hoặc <b>≡</b>).', 'Chọn <b>Cài đặt ứng dụng</b> (Install app). Nếu có cả mục “Thêm vào màn hình chính” thì đừng chọn mục đó, vì chỉ tạo lối tắt.', 'Bấm <b>Cài đặt</b> để xác nhận.'];
+        note = 'Không thấy “Cài đặt ứng dụng”? Có thể ứng dụng đã được cài (hãy mở từ màn hình chính), hoặc trang chưa tải xong. Hãy tải lại trang rồi thử lại. Đã lỡ xóa ứng dụng thì cài lại bình thường theo các bước này.';
+        chrome = e.br === 'opera' || e.br === 'other';
+      }
+    } else if (e.br === 'safari') {
+      lead = 'Safari trên máy tính (macOS Sonoma trở lên) thêm ứng dụng web vào Dock.';
+      steps = ['Trên thanh menu, chọn <b>Tệp</b> → <b>Thêm vào Dock</b>.', 'Bấm <b>Thêm</b>.'];
+    } else if (e.br === 'firefox') {
+      lead = 'Firefox trên máy tính chưa hỗ trợ cài đặt ứng dụng web.';
+      steps = ['Mở trang này bằng Chrome hoặc Edge.', 'Bấm biểu tượng cài đặt ở cuối thanh địa chỉ, hoặc vào Mục lục → <b>Cài đặt ứng dụng</b>.'];
+    } else {
+      lead = 'Trình duyệt sẽ tạo một ứng dụng riêng có cửa sổ và biểu tượng của nó.';
+      steps = ['Bấm biểu tượng <b>Cài đặt</b> (màn hình có mũi tên xuống) ở bên phải thanh địa chỉ.', 'Hoặc dùng menu: Chrome → <b>⋮</b> → Truyền, lưu và chia sẻ → <b>Cài đặt trang dưới dạng ứng dụng</b>; Edge → <b>⋯</b> → Ứng dụng → <b>Cài đặt trang web này dưới dạng ứng dụng</b>.', 'Bấm <b>Cài đặt</b> để xác nhận.'];
+      note = 'Không thấy biểu tượng? Có thể ứng dụng đã được cài đặt, hoặc trang chưa tải xong. Tải lại trang rồi thử lại.';
+    }
+    return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng">' + ic('x') + '</button>' +
+      '<h2>' + ic('download') + ' Cài đặt ứng dụng</h2>' +
+      '<div class="doc doc-modal"><p>' + lead + '</p>' + dStep(steps) + (note ? '<p class="doc-note">' + note + '</p>' : '') +
+      (chrome ? '<button type="button" class="btn btn-pink" data-act="open-chrome">' + ic('share') + '<span>Mở bằng Chrome</span></button>' : '') + '</div>';
+  }
+  function openInstallHelp() { openModal(installHelpHtml()); }
+  function initInstall() {
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); inst.evt = e; inst.done = false; paintInstall();
+    });
+    window.addEventListener('appinstalled', function () {
+      inst.evt = null; inst.done = true; paintInstall(); sfx('ok'); confetti();
+      toast('Đã cài đặt ứng dụng! Mở từ màn hình chính hoặc danh sách ứng dụng.');
+    });
+    try {
+      var mq = window.matchMedia && matchMedia('(display-mode: standalone)');
+      if (mq && mq.addEventListener) mq.addEventListener('change', paintInstall);
+    } catch (e) { /* bỏ qua */ }
+    try {
+      if (navigator.brave && typeof navigator.brave.isBrave === 'function') navigator.brave.isBrave().then(function (b) { inst.brave = !!b; }, function () { /* bỏ qua */ });
+    } catch (e) { /* bỏ qua */ }
+  }
+
+  /* ==========================================================================
+     16i. TRANG THÔNG TIN: HƯỚNG DẪN · QUYỀN RIÊNG TƯ · ĐIỀU KHOẢN
+     ========================================================================== */
+  var DOC_DATE = '11/12/2026';
+  function dP(t) { return '<p>' + t + '</p>'; }
+  function dUl(list) { return '<ul>' + list.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>'; }
+  function dNote(t) { return '<p class="doc-note">' + t + '</p>'; }
+  function dTbl(head, rows) {
+    return '<div class="doc-tw"><table class="doc-tbl"><thead><tr>' + head.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return i ? '<td>' + c + '</td>' : '<th scope="row">' + c + '</th>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  var DOCS = {
+    guide: {
+      title: 'Hướng dẫn', sub: 'Cách dùng Ăn Uống Thỏa Thích', num: false,
+      lead: 'Ăn Uống Thỏa Thích là website đặt đồ ăn <b>giả lập</b>: bạn chọn món, đặt hàng và theo dõi shipper như thật, nhưng không có món ăn, tiền hay giao hàng thật. Trang chạy được cả khi không có mạng.',
+      s: [
+        { id: 'start', h: 'Bắt đầu nhanh', b: dStep([
+          'Ở <b>Trang chủ</b>, bấm vào một món (hoặc bấm <b>ADD +</b> để thêm nhanh).',
+          'Mở <b>Giỏ hàng</b> ở góc trên bên phải, kiểm tra món rồi sang bước <b>Thanh toán</b>.',
+          'Chọn cách thanh toán và bấm <b>Đặt hàng</b>.',
+          'Theo dõi shipper trên bản đồ đến khi đơn giao thành công, rồi nhận thưởng.'
+        ]) },
+        { id: 'menu', h: 'Tìm và chọn món', b: dUl([
+          '<b>Tìm kiếm</b>: gõ tên món ở ô tìm kiếm trên Trang chủ, không cần gõ dấu.',
+          '<b>Danh mục</b>: Bún, Mì, Phở và Cơm. Bấm vào danh mục để chỉ xem nhóm đó.',
+          '<b>Sắp xếp</b>: theo giá Cao đến Thấp hoặc Thấp đến Cao. Bấm lại mục đang chọn để bỏ sắp xếp.',
+          '<b>Chi tiết món</b>: chọn Gia vị và Ăn kèm, chỉnh số lượng rồi bấm Thêm vào giỏ hàng hoặc Mua ngay.',
+          '<b>ADD +</b> trên thẻ món mở khung thêm nhanh: chọn gia vị, ăn kèm, số lượng rồi bấm Thêm vào giỏ hàng.',
+          '<b>Xem gần đây</b>: danh sách các món bạn vừa mở.'
+        ]) },
+        { id: 'pay', h: 'Giỏ hàng và Thanh toán', b: dUl([
+          '<b>Giỏ hàng</b>: đổi số lượng hoặc xóa món trước khi thanh toán.',
+          '<b>Mã giảm giá</b>: bấm Sao chép mã ở banner “Giảm 15% Mọi Món” trên Trang chủ (mã <b>AUT15</b>), dán vào thẻ Mã giảm giá ở bước Thanh toán rồi bấm Áp dụng. Mã giảm 15% tiền món, tối đa ₫15.000 mỗi đơn. Bấm dấu × để gỡ mã.',
+          '<b>Free Ship</b>: phí giao hàng luôn miễn phí cho mọi đơn, không cần nhập mã.',
+          '<b>Cách thanh toán</b>: Thanh toán khi nhận hàng, hoặc Thẻ Visa / Mastercard. Với thẻ, số thẻ luôn bị che; bấm <b>Thay đổi</b> để xem đầy đủ và nhập số mới (số tự chia nhóm 4 chữ số), rồi bấm <b>Lưu</b> hoặc <b>Hủy</b>.',
+          '<b>Lưu đơn nháp</b>: chưa muốn đặt ngay thì bấm Lưu đơn nháp, đơn nằm trong tab Đơn nháp.'
+        ]) + dNote('Thanh toán chỉ là mô phỏng. Vui lòng không nhập số thẻ thật.') },
+        { id: 'track', h: 'Theo dõi đơn hàng', b: dUl([
+          'Sau khi đặt, trang <b>Theo dõi đơn hàng</b> hiện bản đồ, shipper và đồng hồ đếm ngược.',
+          'Khi có đơn đang giao, một thanh nổi ở cuối màn hình báo thời gian còn lại. Bấm vào thanh để mở lại trang theo dõi, bấm × để ẩn.',
+          'Ô <b>Đơn hàng</b> ở Trang chủ có 4 tab: Đang đến, Deal đã mua, Lịch sử và Đơn nháp.',
+          'Ở trang theo dõi, bấm <b>Sao chép đơn hàng</b> để lấy toàn bộ thông tin đơn. Khi đơn giao thành công còn có nút Chia sẻ đơn hàng kèm hình ảnh.'
+        ]) },
+        { id: 'banner', h: 'Banner, Voucher và Free Ship', b: dUl([
+          'Banner đầu Trang chủ tự chuyển. Vuốt, kéo chuột, bấm mũi tên hoặc bấm chấm tròn để đổi banner. Đưa chuột vào banner hoặc bấm nút tạm dừng để dừng lại.',
+          '<b>Giảm 15% Mọi Món</b>: bấm Sao chép mã.',
+          '<b>Voucher Thưởng Xu</b>: bấm Săn voucher ngay. Mỗi ngày có voucher mới, nhận miễn phí để cộng xu và XP (mỗi voucher nhận một lần mỗi ngày).',
+          '<b>Free Ship Toàn Quốc</b>: chỉ để thông báo, không cần bấm.'
+        ]) },
+        { id: 'game', h: 'Cấp độ, XP, Xu, chuỗi ngày và Shipper', b: dUl([
+          'Bấm vào thanh cấp độ ở Trang chủ để mở <b>Hồ sơ</b>: cấp độ, XP, xu, Nhiệm vụ hôm nay, Thành tích và Lịch sử lên cấp.',
+          'XP giúp bạn lên cấp, mỗi lần lên cấp được thêm xu. Xu là điểm thưởng để sưu tầm, không đổi được ra tiền hay hàng thật.',
+          'Kiếm XP và xu bằng cách: mở trang mỗi ngày, hoàn thành Nhiệm vụ hôm nay (bấm Nhận thưởng), đặt đơn, nhận đơn giao thành công, nhận voucher và đạt thành tích.',
+          '<b>Chuỗi ngày</b>: chuỗi đăng nhập (mỗi ngày mở trang) và chuỗi đặt đơn (mỗi ngày có ít nhất 1 đơn giao thành công). Đạt mốc chuỗi sẽ được thưởng.',
+          '<b>Shipper</b>: mỗi đơn giao thành công mở khóa 1 Shipper emoji mới, ngẫu nhiên và không trùng. Xem bộ sưu tập trong Hồ sơ.'
+        ]) },
+        { id: 'custom', h: 'Mục lục và Cài đặt', b: dUl([
+          'Bấm biểu tượng 3 gạch ở góc trên bên trái để mở <b>Mục lục</b>.',
+          '<b>Cài đặt</b>: chọn giao diện Sáng, Tối hoặc Hệ thống.',
+          '<b>Đổi phông chữ</b>: chọn kiểu chữ và đổi cỡ chữ (nhỏ hơn, Mặc định, lớn hơn).',
+          '<b>Âm lượng</b>: từ 0 đến 100 cho hiệu ứng âm thanh. 0 là tắt tiếng.',
+          '<b>Chia sẻ</b> (Trang chủ): chia sẻ link, sao chép link hoặc hiện mã QR của website.'
+        ]) },
+        { id: 'app', h: 'Cài đặt ứng dụng và dùng khi không có mạng', b: dUl([
+          'Mở Mục lục và bấm <b>Cài đặt ứng dụng</b>. Chrome, Edge và các trình duyệt tương tự hiện hộp thoại cài đặt; iPhone, iPad và các trình duyệt khác sẽ hiện hướng dẫn từng bước.',
+          'Trên Android, hãy dùng Chrome hoặc Edge để cài thành ứng dụng web APK thật. Một số trình duyệt (như Brave) chỉ tạo lối tắt.',
+          'Lỡ xóa ứng dụng? Mở lại trang bằng trình duyệt và bấm Cài đặt ứng dụng để cài lại.',
+          'Sau lần mở đầu tiên có mạng, trang được lưu vào máy nên mở và chơi được khi không có mạng. Số lượt truy cập và ảnh món có thể cần mạng để cập nhật.'
+        ]) },
+        { id: 'faq', h: 'Câu hỏi thường gặp', b:
+          '<dl class="doc-faq">' +
+          '<dt>Tôi có nhận được món ăn thật không?</dt><dd>Không. Đây là website giả lập, không có đơn hàng, thanh toán hay giao hàng thật.</dd>' +
+          '<dt>Vì sao tiến độ của tôi mất?</dt><dd>Dữ liệu chỉ lưu trong trình duyệt trên thiết bị của bạn. Xóa dữ liệu trang, đổi thiết bị hoặc dùng cửa sổ riêng tư sẽ làm mất dữ liệu.</dd>' +
+          '<dt>Mã giảm giá không áp dụng được?</dt><dd>Giỏ hàng cần có món. Mã không phân biệt chữ hoa, chữ thường; mỗi đơn dùng một mã.</dd>' +
+          '<dt>Vì sao ảnh món là hình vẽ?</dt><dd>Khi không có mạng hoặc ảnh chưa tải được, trang dùng ảnh minh họa vẽ sẵn.</dd></dl>' }
+      ]
+    },
+    privacy: {
+      title: 'Quyền riêng tư', sub: 'Trang lưu gì và để làm gì', num: false,
+      lead: 'Trang này không yêu cầu bạn cung cấp thông tin cá nhân. Dưới đây là toàn bộ dữ liệu mà trang lưu hoặc gửi đi.',
+      s: [
+        { id: 'sum', h: 'Tóm tắt', b: dUl([
+          'Không cần tài khoản, không đăng nhập.',
+          'Không dùng cookie, không quảng cáo, không công cụ theo dõi của bên thứ ba.',
+          'Giỏ hàng, đơn hàng, cài đặt và tiến độ trò chơi chỉ lưu trong trình duyệt trên thiết bị của bạn.',
+          'Chỉ có một khoản được gửi ra ngoài thiết bị: bộ đếm lượt truy cập (xem mục “Dữ liệu gửi ra ngoài”).'
+        ]) },
+        { id: 'local', h: 'Dữ liệu lưu trên thiết bị của bạn', b:
+          dTbl(['Dữ liệu', 'Dùng để'], [
+            ['Cài đặt', 'Nhớ giao diện, phông chữ, cỡ chữ và âm lượng.'],
+            ['Giỏ hàng và thanh toán', 'Nhớ món trong giỏ, cách thanh toán đã chọn và mã giảm giá đã áp dụng.'],
+            ['Đơn hàng', 'Hiển thị đơn đang đến, Deal đã mua, Lịch sử, Đơn nháp và món xem gần đây.'],
+            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, xu, chuỗi ngày, Shipper, nhiệm vụ và voucher đã nhận.'],
+            ['Mã trình duyệt ngẫu nhiên', 'Để đếm lượt truy cập một lần cho mỗi trình duyệt. Mã này không gắn với tên hay tài khoản.'],
+            ['Ảnh món và tệp của trang', 'Lưu để xem được khi không có mạng và mở trang nhanh hơn.']
+          ]) + dP('Các dữ liệu này nằm trong bộ nhớ của trình duyệt (localStorage, IndexedDB và Cache Storage) ngay trên máy bạn, không gửi lên máy chủ.') },
+        { id: 'sent', h: 'Dữ liệu gửi ra ngoài thiết bị', b: dUl([
+          '<b>Bộ đếm lượt truy cập</b>: lần đầu mở trang, trình duyệt gửi tới Google Apps Script của chủ trang một mã ngẫu nhiên, ngôn ngữ, múi giờ và loại thiết bị (điện thoại, máy tính bảng hoặc máy tính). Với mã Apps Script đi kèm trang, chỉ mã ngẫu nhiên được dùng để không đếm trùng và cộng 1 vào ô đếm trong Google Sheets. Các lần sau chỉ đọc số tổng.',
+          '<b>Ảnh món ăn</b> được tải từ dịch vụ lưu ảnh ImgBB. Như mọi máy chủ web, ImgBB và Google nhìn thấy địa chỉ IP và thông tin trình duyệt cơ bản trong yêu cầu của bạn.',
+          '<b>Chia sẻ</b>: khi bạn tự bấm Chia sẻ, nội dung được trao cho ứng dụng bạn chọn. Trang không gửi thêm gì.'
+        ]) },
+        { id: 'never', h: 'Trang không thu thập', b: dUl([
+          'Họ tên, số điện thoại, email, địa chỉ thật.',
+          'Vị trí của bạn: bản đồ theo dõi là hình vẽ mô phỏng, không dùng định vị.',
+          'Danh bạ, ảnh, camera, micro hay tệp trong máy.',
+          'Trang không bán, không cho thuê và không chia sẻ dữ liệu của bạn cho mục đích quảng cáo.'
+        ]) },
+        { id: 'card', h: 'Thẻ và thanh toán', b:
+          dP('Thanh toán chỉ là mô phỏng. Thẻ Visa / Mastercard hiển thị một số mẫu đã che bớt. Nếu bạn bấm Thay đổi và gõ số khác, số đó chỉ nằm trong bộ nhớ tạm của trang đang mở: không lưu vào bộ nhớ trình duyệt, không đưa vào đơn hàng và không gửi đi đâu. Tải lại trang là quay về số mẫu.') +
+          dNote('Dù vậy, vui lòng không nhập số thẻ thật.') },
+        { id: 'rights', h: 'Kiểm soát và xóa dữ liệu', b: dUl([
+          'Xóa dữ liệu trang trong cài đặt trình duyệt sẽ xóa toàn bộ dữ liệu nêu trên. Nếu đã cài đặt ứng dụng, hãy gỡ ứng dụng và xóa dữ liệu của nó.',
+          'Khi dùng cửa sổ riêng tư, dữ liệu mất khi bạn đóng cửa sổ.',
+          'Sau khi xóa, trình duyệt có mã ngẫu nhiên mới nên có thể được đếm thêm một lượt truy cập. Số đã cộng trong Google Sheets do chủ trang quản lý và không chứa thông tin cá nhân.',
+          'Bạn không cần làm gì để từ chối thu thập, vì trang không thu thập thông tin cá nhân.'
+        ]) },
+        { id: 'kids', h: 'Trẻ em', b: dP('Trang không hỏi thông tin cá nhân của bất kỳ ai, kể cả trẻ em.') },
+        { id: 'change', h: 'Thay đổi nội dung này', b: dP('Nếu cách trang xử lý dữ liệu thay đổi, nội dung này sẽ được cập nhật và ghi rõ ngày ở cuối trang.') }
+      ]
+    },
+    terms: {
+      title: 'Điều khoản', sub: 'Điều khoản sử dụng', num: true,
+      lead: 'Khi dùng Ăn Uống Thỏa Thích, bạn đồng ý với các điều khoản dưới đây. Nếu không đồng ý, vui lòng ngừng sử dụng trang.',
+      s: [
+        { id: 'nature', h: 'Đây là website giả lập', b: dP('Ăn Uống Thỏa Thích là sản phẩm mô phỏng để giải trí và trình diễn. Không có món ăn thật được bán, không có shipper thật, không có giao hàng thật và không có giao dịch tiền thật. Mọi đơn hàng, thời gian giao, bản đồ và số tiền chỉ tồn tại trong trang.') },
+        { id: 'reward', h: 'Mã giảm giá, voucher, xu và XP', b: dUl([
+          'Mã giảm giá, voucher, xu, XP, cấp độ, chuỗi ngày và Shipper chỉ là yếu tố trò chơi. Chúng không có giá trị quy đổi ra tiền, hàng hóa hay dịch vụ.',
+          'Mã <b>AUT15</b> giảm 15% tổng tiền món, tối đa ₫15.000 mỗi đơn, mỗi đơn dùng một mã. Mã chỉ có tác dụng trong trang này.',
+          '“Free Ship toàn quốc” là mô phỏng: phí giao hàng được hiển thị là Miễn phí cho mọi đơn.',
+          'Chủ trang có thể thay đổi hoặc gỡ các ưu đãi này bất cứ lúc nào.'
+        ]) },
+        { id: 'use', h: 'Quy tắc sử dụng', b: dUl([
+          'Không nhập thông tin cá nhân hoặc thông tin thanh toán thật vào trang.',
+          'Không dùng trang để lừa đảo, giả mạo dịch vụ thật hoặc gây hiểu nhầm cho người khác.',
+          'Không tấn công, làm quá tải hay can thiệp trái phép vào trang và bộ đếm lượt truy cập.',
+          'Bạn tự chịu trách nhiệm về thiết bị và trình duyệt mà bạn dùng.'
+        ]) },
+        { id: 'data', h: 'Dữ liệu của bạn', b: dP('Dữ liệu được lưu ngay trên thiết bị của bạn và có thể mất khi bạn xóa dữ liệu trình duyệt, gỡ ứng dụng, đổi thiết bị hoặc dùng cửa sổ riêng tư. Trang không có bản sao lưu của dữ liệu này. Cách trang xử lý dữ liệu được mô tả ở trang Quyền riêng tư.') },
+        { id: 'ip', h: 'Nội dung và thương hiệu', b: dP('Tên món, hình minh họa vẽ bằng mã và giao diện thuộc về chủ trang. Ảnh món ăn được lưu trữ tại dịch vụ ImgBB. Tên và biểu tượng thương hiệu như Visa, Mastercard thuộc về chủ sở hữu của chúng và chỉ được nhắc đến để mô phỏng.') },
+        { id: 'warranty', h: 'Không bảo đảm và giới hạn trách nhiệm', b: dP('Trang được cung cấp “nguyên trạng”, không có bảo đảm nào về hoạt động liên tục, không lỗi hay phù hợp cho một mục đích cụ thể. Trong phạm vi pháp luật cho phép, chủ trang không chịu trách nhiệm về thiệt hại phát sinh từ việc dùng hoặc không dùng được trang, kể cả mất dữ liệu.') },
+        { id: 'change', h: 'Thay đổi và chấm dứt', b: dP('Chủ trang có thể cập nhật các điều khoản này hoặc ngừng cung cấp trang bất cứ lúc nào. Ngày cập nhật gần nhất được ghi ở cuối trang. Bạn tiếp tục dùng trang nghĩa là bạn chấp nhận nội dung mới.') },
+        { id: 'contact', h: 'Liên hệ', b: dP('Nếu có thắc mắc, hãy liên hệ chủ sở hữu trang qua kho mã nguồn GitHub của trang.') }
+      ]
+    }
+  };
+  function viewDoc(kind) {
+    var d = DOCS[kind] || DOCS.guide;
+    var toc = d.s.map(function (x) { return '<button type="button" class="doc-chip" data-act="doc-jump" data-t="d-' + kind + '-' + x.id + '">' + x.h + '</button>'; }).join('');
+    var body = d.s.map(function (x, i) {
+      return '<section class="doc-sec" id="d-' + kind + '-' + x.id + '"><h2>' + (d.num ? '<span class="doc-n" aria-hidden="true">' + (i + 1) + '</span>' : '') + '<span>' + x.h + '</span></h2>' + x.b + '</section>';
+    }).join('');
+    var others = ['guide', 'privacy', 'terms'].filter(function (k) { return k !== kind; }).map(function (k) {
+      return '<button type="button" class="doc-chip" data-act="go" data-go="#/' + k + '">' + DOCS[k].title + '</button>';
+    }).join('');
+    return '<section class="page' + (ui.still ? ' still' : '') + '" id="doc-' + kind + '">' + pghead(d.title, d.sub, true) +
+      '<article class="doc"><p class="doc-lead">' + d.lead + '</p><nav class="doc-toc" aria-label="Các mục trong trang">' + toc + '</nav>' + body +
+      '<div class="doc-foot"><p class="doc-date">Cập nhật lần cuối: ' + DOC_DATE + '</p><div class="doc-toc">' + others + '</div></div></article></section>';
+  }
+
+  /* ==========================================================================
      17. ĐIỀU HƯỚNG
      ========================================================================== */
   var navStack = [], scrollMem = {};
@@ -3820,6 +4093,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         case 'profile': html = viewProfile(); break;
         case 'shippers': html = viewShippers(); break;
         case 'streak': html = viewStreak(r.arg === 'order' ? 'order' : 'login'); break;
+        case 'guide': case 'privacy': case 'terms': html = viewDoc(r.name); break;
         default: html = viewHome();
       }
     } catch (e) { html = viewCrash(e); }
@@ -3912,6 +4186,26 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       addToCart(q.id, spices, sides, n);
       sfx('add');
       toast('Đã thêm ' + n + ' “' + d.name + '” vào giỏ hàng');
+    },
+    install: function () {
+      var e = envInfo(), ev = inst.evt;
+      if (isStandalone()) { toast('Bạn đang dùng ứng dụng đã cài đặt'); return; }
+      /* Brave trên Android chỉ tạo lối tắt → không gọi hộp thoại cài đặt, hướng dẫn dùng trình duyệt tạo ứng dụng thật */
+      if (ev && !(e.android && inst.brave)) {
+        inst.evt = null; paintInstall();
+        try { ev.prompt(); } catch (x) { openInstallHelp(); return; }
+        (ev.userChoice || Promise.resolve({})).then(function (c) {
+          if (c && c.outcome === 'accepted') toast('Đang cài đặt ứng dụng…');
+          else toast('Bạn đã hủy cài đặt. Bấm “Cài đặt ứng dụng” khi cần.', 'warn');
+        }, function () { /* bỏ qua */ });
+        return;
+      }
+      openInstallHelp();
+    },
+    'open-chrome': function () { var u = chromeIntentUrl(); if (u) location.href = u; },
+    'doc-jump': function (el) {
+      var t = document.getElementById(el.dataset.t);
+      if (t) t.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     },
     'menu-panel': function (el) {
       var id = el.dataset.p;
@@ -4165,7 +4459,16 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   /* ==========================================================================
      20. KHỞI ĐỘNG
      ========================================================================== */
+  function ensureManifest() {
+    /* Phòng khi index.html chưa có thẻ manifest: tự gắn vào để trình duyệt vẫn nhận ra ứng dụng cài đặt được */
+    try {
+      if (document.querySelector('link[rel="manifest"]')) return;
+      var l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest';
+      document.head.appendChild(l);
+    } catch (e) { /* bỏ qua */ }
+  }
   function registerSW() {
+    ensureManifest();
     if (!('serviceWorker' in navigator) || location.protocol.indexOf('http') !== 0) return;
     try { navigator.serviceWorker.register(SELF_SRC).catch(function () { /* không bắt buộc */ }); } catch (e) { /* bỏ qua */ }
   }
@@ -4228,6 +4531,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     });
+    initInstall();
     window.addEventListener('offline', function () { toast('Đang ngoại tuyến — web vẫn chạy bình thường 100%', 'warn'); });
     window.addEventListener('online', function () { toast('Đã có mạng trở lại'); syncVisitThrottled(true); cacheImagesOnline(); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { syncVisitThrottled(false); if (ui.ready) pumpModals(); } });
