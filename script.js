@@ -749,6 +749,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       vid: '',           // mã ngẫu nhiên của trình duyệt (đếm lượt truy cập)
       visit: { done: false, total: 0 },
       pillOff: {},       // {mã đơn: 1} — đơn đã bấm ✕ trên thanh theo dõi nổi
+      seen: { o: {}, t: '', sh: {} },   // đã xem: đơn đã giao {mã: 1} · ngày đã xem Hồ sơ · Shipper đã xem (để tắt chấm đỏ)
       game: defaultGame()   // XP · xu · Shipper · chuỗi ngày · nhiệm vụ · thành tích
     };
   }
@@ -800,6 +801,16 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (isObj(raw.visit)) s.visit = { done: !!raw.visit.done, total: Math.max(0, parseInt(raw.visit.total, 10) || 0) };
     if (isObj(raw.pillOff)) s.orders.forEach(function (o) { if (raw.pillOff[o.id]) s.pillOff[o.id] = 1; });
     s.game = normalizeGame(raw.game);
+    var sn = raw.seen, now0 = Date.now();
+    if (isObj(sn)) {
+      if (isObj(sn.o)) s.orders.forEach(function (o) { if (sn.o[o.id]) s.seen.o[o.id] = 1; });
+      if (typeof sn.t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sn.t)) s.seen.t = sn.t;
+      if (isObj(sn.sh)) Object.keys(s.game.owned).forEach(function (k) { if (sn.sh[k]) s.seen.sh[k] = 1; });
+    } else {
+      /* dữ liệu cũ (chưa có mục "đã xem"): coi mọi thứ đang có là đã xem để không hiện hàng loạt chấm đỏ */
+      s.orders.forEach(function (o) { if (isDone(o, now0)) s.seen.o[o.id] = 1; });
+      Object.keys(s.game.owned).forEach(function (k) { s.seen.sh[k] = 1; });
+    }
     return s;
   }
 
@@ -1752,7 +1763,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="toolbar">' + tbtn('sort', 'sort', 'Sắp xếp') + tbtn('share', 'share', 'Chia sẻ') + '</div>' +
       collapse('settings', themePanel()) + collapse('font', fontPanel()) + collapse('sort', sortPanel()) + collapse('share', sharePanel()) +
       '<div class="quick">' +
-      '<button type="button" class="tile tile-1" data-act="go" data-go="#/orders"><span class="emo">🧾</span><span class="lbl">Đơn hàng</span><span class="cnt" id="orders-cnt">' + S.orders.length + ' đơn</span></button>' +
+      '<button type="button" class="tile tile-1" data-act="go" data-go="#/orders"><span class="emo">🧾</span><span class="lbl">Đơn hàng' + dotHtml('orders', 'rd-i rd-l') + '</span><span class="cnt" id="orders-cnt">' + S.orders.length + ' đơn</span></button>' +
       '<button type="button" class="tile tile-2" data-act="go" data-go="#/cat/noodle"><span class="emo">🍜</span><span class="lbl">Bún/<wbr>Mì/<wbr>Phở</span><span class="cnt">' + cnt('noodle') + ' món</span></button>' +
       '<button type="button" class="tile tile-3" data-act="go" data-go="#/cat/rice"><span class="emo">🍚</span><span class="lbl">Cơm</span><span class="cnt">' + cnt('rice') + ' món</span></button></div>' +
       '<section class="sec"><div class="sec-head"><h2 class="sec-title">Xem gần đây</h2>' +
@@ -1993,14 +2004,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return TABS.map(function (t) {
       var n = tabCount(t[0], now), on = ui.tab === t[0];
       return '<button type="button" class="tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="tab" data-v="' + t[0] + '" data-n="' + n + '" style="--sel:' + t[2] + '">' +
-        '<span>' + t[1] + '</span><span class="n">' + n + '</span></button>';
+        '<span>' + t[1] + '</span><span class="n">' + n + '</span>' + ((t[0] === 'deal' || t[0] === 'history') ? dotHtml('o-new', 'rd-i rd-w') : '') + '</button>';
     }).join('');
   }
   function orderCard(o, i, now) {
     var done = isDone(o, now), st = stageOf(o, now);
     var chip = done ? '<span class="chip ok">' + ic('check') + 'Đã giao</span>' : '<span class="chip run">' + ic('truck') + '<span data-stage="' + esc(o.id) + '">' + STAGE_NAME[st] + '</span></span>';
     var shown = o.items.slice(0, 2), more = o.items.length - shown.length;
-    return '<article class="oc" style="--i:' + Math.min(i, 10) + '"><div class="oc-head"><span class="code">' + esc(o.id) + '</span>' + chip + '</div>' +
+    var fresh = done && !S.seen.o[o.id];   /* vừa giao xong, chưa xem */
+    return '<article class="oc' + (fresh ? ' is-new' : '') + '" style="--i:' + Math.min(i, 10) + '"><div class="oc-head"><span class="code">' + esc(o.id) + (fresh ? '<span class="rd rd-i rd-s" role="img" aria-label="Đơn mới giao xong"></span>' : '') + '</span>' + chip + '</div>' +
       '<div class="when">' + ic('clock', '') + ' ' + esc(whenText(o.createdAt)) + (done ? '' : ' · Còn <b data-eta="' + esc(o.id) + '">' + mmss(o.createdAt + o.total - now) + '</b>') + '</div>' +
       '<div class="items">' + shown.map(liRow).join('') + (more > 0 ? '<div class="when" style="padding-top:.3rem">+ ' + more + ' món khác</div>' : '') + '</div>' +
       '<div class="oc-foot"><span class="tot">' + money(o.sum) + '</span><div class="btns">' +
@@ -2631,6 +2643,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     saveNow();   // ghi ngay (không chờ) để 2 tab không cùng nhận thưởng một đơn
     flush();
     refreshGameUI();
+    refreshDots();
   }
   // Nhịp chạy mỗi giây + lúc mở trang: qua ngày mới → điểm danh; có đơn vừa giao → nhận thưởng
   function gameTick() {
@@ -2693,22 +2706,22 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function plural0(n, w) { return n + ' ' + w; }
 
   /* ---- Thẻ người chơi trên trang chủ ---- */
-  function plChip(go, icon, val, lbl, off) {
-    return '<button type="button" class="pl-chip' + (off ? ' off' : '') + '" data-act="go" data-go="' + go + '"><span class="i">' + icon + '</span>' +
+  function plChip(go, icon, val, lbl, off, dot) {
+    return '<button type="button" class="pl-chip' + (off ? ' off' : '') + '" data-act="go" data-go="' + go + '"><span class="i">' + icon + (dot ? dotHtml(dot, 'rd-a rd-ch') : '') + '</span>' +
       '<span class="t"><b>' + val + '</b><small>' + lbl + '</small></span></button>';
   }
   function playerHtml() {
     var g = S.game, L = lvInfo(g.xp), sh = curShipper(), lg = streakInfo('login'), od = streakInfo('order');
     return '<button type="button" class="pl-main" data-act="go" data-go="#/profile" aria-label="Mở hồ sơ của bạn">' +
-      '<span class="pl-av"><span class="pl-emo">' + sh.e + '</span><span class="pl-lv">Cấp ' + L.lv + '</span></span>' +
+      '<span class="pl-av"><span class="pl-emo">' + sh.e + '</span><span class="pl-lv">Cấp ' + L.lv + '</span>' + dotHtml('profile', 'rd-a rd-av') + '</span>' +
       '<span class="pl-info"><span class="pl-title">' + esc(titleOf(L.lv)) + '</span>' +
       '<span class="pl-meta">Shipper hiện tại: <b>' + esc(sh.n) + '</b></span>' + xpBar(L) +
       '<span class="pl-xp">' + xpText(L) + '</span></span>' + ic('chevR', 'pl-go') + '</button>' +
       '<div class="pl-stats">' +
       plChip('#/profile', ic('coin'), num(g.coins), 'Xu') +
       plChip('#/streak/login', '🔥', plural0(lg.cur, 'ngày'), 'Chuỗi đăng nhập', !lg.cur) +
-      plChip('#/streak/order', '🚚', plural0(od.cur, 'ngày'), 'Chuỗi đặt đơn', !od.cur) +
-      plChip('#/shippers', '🧩', ownedCount() + '/' + SH_TOTAL, 'Shipper') + '</div>';
+      plChip('#/streak/order', '🚚', plural0(od.cur, 'ngày'), 'Chuỗi đặt đơn', !od.cur, 'st-order') +
+      plChip('#/shippers', '🧩', ownedCount() + '/' + SH_TOTAL, 'Shipper', false, 'shipper') + '</div>';
   }
 
   /* ---- Trang Hồ sơ ---- */
@@ -2754,10 +2767,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="pf-st"><span class="i">🧾</span><b>' + num(g.stats.orders) + '</b><small>Đơn đã giao</small></div>' +
       '<div class="pf-st"><span class="i">🧩</span><b>' + ownedCount() + '/' + SH_TOTAL + '</b><small>Shipper</small></div></div>' +
       '<div class="pf-links">' +
-      '<button type="button" class="btn btn-pink" data-act="go" data-go="#/shippers">' + ic('trophy') + '<span>Bộ sưu tập Shipper</span></button>' +
+      '<button type="button" class="btn btn-pink" data-act="go" data-go="#/shippers">' + ic('trophy') + '<span>Bộ sưu tập Shipper</span>' + dotHtml('shipper', 'rd-i rd-w') + '</button>' +
       '<button type="button" class="btn btn-yellow" data-act="go" data-go="#/streak/login"><span>🔥</span><span>Chuỗi đăng nhập: ' + lg.cur + ' ngày</span></button>' +
-      '<button type="button" class="btn btn-orange" data-act="go" data-go="#/streak/order"><span>🚚</span><span>Chuỗi đặt đơn: ' + od.cur + ' ngày</span></button></div>' +
-      '<section class="sec sm"><div class="sec-head"><h2 class="sec-title">Nhiệm vụ hôm nay</h2></div><ul class="tasks">' + taskRows() + '</ul>' +
+      '<button type="button" class="btn btn-orange" data-act="go" data-go="#/streak/order"><span>🚚</span><span>Chuỗi đặt đơn: ' + od.cur + ' ngày</span>' + dotHtml('st-order', 'rd-i rd-w') + '</button></div>' +
+      '<section class="sec sm"><div class="sec-head"><h2 class="sec-title">Nhiệm vụ hôm nay' + dotHtml('tasks', 'rd-i rd-t') + '</h2></div><ul class="tasks">' + taskRows() + '</ul>' +
       '<p class="hint">Nhiệm vụ đổi mới mỗi ngày. Hoàn thành rồi bấm “Nhận thưởng” để cộng XP và xu.</p></section>' +
       '<section class="sec sm"><div class="sec-head"><h2 class="sec-title">Thành tích <span class="count-pill">' + ach.n + '/' + ACHS.length + '</span></h2>' +
       '<button type="button" class="link-more" data-act="tog" data-k="achAll"><span>' + (ui.achAll ? 'Thu gọn' : 'Xem tất cả') + '</span>' + ic(ui.achAll ? 'chevD' : 'chevR') + '</button></div>' +
@@ -2784,7 +2797,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var o = S.game.owned[x.k], cur = S.game.shipper === x.k;
     return '<button type="button" class="shc ' + (o ? 'own' : 'lock') + (cur ? ' cur' : '') + '" data-act="sh-info" data-k="' + esc(x.k) + '" aria-label="' + esc(x.n) + (o ? ', đã sở hữu' : ', chưa sở hữu') + '">' +
       '<span class="e">' + x.e + '</span><span class="n">' + esc(x.n) + '</span>' +
-      (cur ? '<span class="tag">Đang dùng</span>' : (o ? '' : '<span class="lk">' + ic('lock') + '</span>')) + '</button>';
+      (cur ? '<span class="tag">Đang dùng</span>' : (o ? '' : '<span class="lk">' + ic('lock') + '</span>')) +
+      (ui.shNew && ui.shNew[x.k] ? '<span class="rd rd-a rd-ch" role="img" aria-label="Shipper mới"></span>' : '') + '</button>';
   }
   function shGridHtml() {
     var list = shFiltered();
@@ -2898,7 +2912,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var tabs = ['login', 'order'].map(function (k) {
       var on = k === kind;
       return '<button type="button" class="tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="st-tab" data-v="' + k + '" data-n="0" style="--sel:' + (k === 'login' ? 'var(--yellow)' : 'var(--orange)') + '">' +
-        '<span>' + (k === 'login' ? '🔥' : '🚚') + ' ' + STREAK_NAME[k] + '</span></button>';
+        '<span>' + (k === 'login' ? '🔥' : '🚚') + ' ' + STREAK_NAME[k] + '</span>' + (k === 'order' ? dotHtml('st-order', 'rd-i rd-w') : '') + '</button>';
     }).join('');
     var note;
     if (isL) note = 'Bạn đã điểm danh hôm nay. Mỗi ngày mở trang web là một ngày trong chuỗi. Hãy quay lại vào ngày mai để giữ chuỗi!';
@@ -3563,7 +3577,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       act = '<button type="button" class="bn-cta bn-code" data-act="bn-copy" data-code="' + esc(b.code) + '" aria-label="' + esc(b.cta) + ' ' + esc(b.code) + '"' + tab + '><span class="bn-code-v">' + esc(b.code) + '</span>' +
         '<span class="bn-code-b">' + icSz('copy', '', 2.2, 18) + '<span class="bn-code-t">' + esc(b.cta) + '</span></span></button>';
     } else if (b.cta) {
-      act = '<button type="button" class="bn-cta" ' + (b.voucher ? 'data-act="vouchers"' : 'data-act="go" data-go="' + esc(b.to) + '"') + tab + '><span>' + esc(b.cta) + '</span>' + ic('chevR') + '</button>';
+      act = '<button type="button" class="bn-cta" ' + (b.voucher ? 'data-act="vouchers"' : 'data-act="go" data-go="' + esc(b.to) + '"') + tab + '><span>' + esc(b.cta) + '</span>' + (b.voucher ? dotHtml('vouchers', 'rd-i rd-b') : '') + ic('chevR') + '</button>';
     } else if (b.note) {
       act = '<span class="bn-note">' + icSz('okc', '', 2.2, 22) + '<span>' + esc(b.note) + '</span></span>';
     }
@@ -3768,6 +3782,75 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ==========================================================================
+     16f2. CHẤM ĐỎ THÔNG BÁO (đơn hàng · nhiệm vụ · voucher · Shipper mới · chuỗi ngày)
+           Chấm tự bật khi có việc cần xem/nhận và tự tắt khi bạn đã xem hoặc đã nhận.
+     ========================================================================== */
+  var DOT_TXT = {
+    orders: 'Có đơn hàng đang đến hoặc vừa giao xong',
+    'o-new': 'Có đơn vừa giao xong chưa xem',
+    profile: 'Có nhiệm vụ mới hoặc nhiệm vụ chờ nhận thưởng',
+    tasks: 'Có nhiệm vụ chờ nhận thưởng',
+    shipper: 'Có Shipper mới chưa xem',
+    'st-order': 'Chuỗi đặt đơn sắp đứt, hãy đặt đơn hôm nay',
+    vouchers: 'Có voucher hôm nay chưa nhận'
+  };
+  function dotState() {
+    var now = Date.now(), g = S.game, today = dkey(now), sn = S.seen, c = {}, run = 0, fresh = 0, ready = 0, nsh = 0;
+    S.orders.forEach(function (o) { if (!isDone(o, now)) run++; else if (!sn.o[o.id]) fresh++; });
+    if (g.tasks.date === today) g.tasks.list.forEach(function (it) { var t = TASK_BY[it.id]; if (t && !it.c && it.p >= t.goal) ready++; });
+    Object.keys(g.owned).forEach(function (k) { if (!sn.sh[k]) nsh++; });
+    var od = streakInfo('order'), got = vchGot();
+    c.orders = run + fresh;
+    c['o-new'] = fresh;
+    c.tasks = ready;
+    c.profile = ready + (sn.t === today ? 0 : 1);
+    c.shipper = nsh;
+    c['st-order'] = (od.cur > 0 && !od.today) ? 1 : 0;
+    c.vouchers = VCH.filter(function (v) { return !got[v.id]; }).length;
+    return c;
+  }
+  /* ô chấm đỏ: luôn có sẵn trong HTML, chỉ ẩn/hiện (cls: rd-a = góc ngoài · rd-i = nằm trong dòng) */
+  function dotHtml(key, cls) {
+    var on = dotState()[key] > 0;
+    return '<span class="rd ' + (cls || 'rd-i') + '" data-dot="' + key + '"' + (on ? ' role="img" aria-label="' + DOT_TXT[key] + '"' : ' hidden') + '></span>';
+  }
+  var badgeLast = -1;
+  function setAppBadge(n) {
+    if (n === badgeLast) return;
+    badgeLast = n;
+    try {
+      var pr = null;
+      if (n > 0 && navigator.setAppBadge) pr = navigator.setAppBadge(n);
+      else if (!n && navigator.clearAppBadge) pr = navigator.clearAppBadge();
+      if (pr && pr.catch) pr.catch(function () { /* bỏ qua */ });
+    } catch (e) { /* bỏ qua */ }
+  }
+  function refreshDots() {
+    var c = dotState();
+    $$('[data-dot]').forEach(function (el) {
+      var k = el.getAttribute('data-dot'), on = (c[k] || 0) > 0;
+      if (on) {
+        if (el.hidden) el.hidden = false;
+        if (el.getAttribute('aria-label') !== DOT_TXT[k]) { el.setAttribute('role', 'img'); el.setAttribute('aria-label', DOT_TXT[k]); }
+      } else if (!el.hidden) {
+        el.hidden = true; el.removeAttribute('role'); el.removeAttribute('aria-label');
+      }
+    });
+    setAppBadge(c.orders + c.tasks + c.vouchers);
+  }
+  /* đánh dấu "đã xem" đúng những gì đang hiện trên màn hình (không tính khi tab đang ẩn) */
+  function autoSee() {
+    if (document.hidden) return;
+    var r = parseRoute(), now = Date.now(), sn = S.seen, ch = false;
+    var see = function (o) { if (isDone(o, now) && !sn.o[o.id]) { sn.o[o.id] = 1; ch = true; } };
+    if (r.name === 'track') { var o = findOrder(r.arg); if (o) see(o); }
+    else if (r.name === 'orders' && (ui.tab === 'deal' || ui.tab === 'history')) S.orders.forEach(see);
+    else if (r.name === 'profile') { var td = dkey(now); if (sn.t !== td) { sn.t = td; ch = true; } }
+    else if (r.name === 'shippers') Object.keys(S.game.owned).forEach(function (k) { if (!sn.sh[k]) { sn.sh[k] = 1; ch = true; } });
+    if (ch) save();
+  }
+
+  /* ==========================================================================
      16h. CÀI ĐẶT ỨNG DỤNG (PWA: ứng dụng web thật, trên Android là WebAPK — không phải lối tắt)
      ========================================================================== */
   var inst = { evt: null, done: false, brave: false };
@@ -3931,6 +4014,14 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           '<b>Chuỗi ngày</b>: chuỗi đăng nhập (mỗi ngày mở trang) và chuỗi đặt đơn (mỗi ngày có ít nhất 1 đơn giao thành công). Đạt mốc chuỗi sẽ được thưởng.',
           '<b>Shipper</b>: mỗi đơn giao thành công mở khóa 1 Shipper emoji mới, ngẫu nhiên và không trùng. Xem bộ sưu tập trong Hồ sơ.'
         ]) },
+        { id: 'dots', h: 'Chấm đỏ thông báo', b: dP('Chấm đỏ nhắc bạn có việc cần xem hoặc nhận. Xem hoặc nhận xong, chấm tự tắt.') + dUl([
+          '<b>Đơn hàng</b> (Trang chủ): có đơn đang đến hoặc vừa giao xong mà bạn chưa xem. Mở đơn để xem, hoặc mở tab Deal đã mua / Lịch sử để tắt chấm.',
+          '<b>Thẻ người chơi</b> (Trang chủ): có nhiệm vụ mới hôm nay hoặc nhiệm vụ đã xong đang chờ Nhận thưởng. Mở Hồ sơ để xem, bấm Nhận thưởng cho từng nhiệm vụ.',
+          '<b>Voucher</b>: banner Voucher Thưởng Xu còn voucher hôm nay chưa nhận. Nhận hết là chấm tắt, hôm sau chấm quay lại.',
+          '<b>Shipper</b>: bạn vừa mở khóa Shipper mới. Mở Bộ sưu tập Shipper để tắt chấm; Shipper mới được đánh dấu trong lưới.',
+          '<b>Chuỗi đặt đơn</b>: chuỗi đang chạy nhưng hôm nay chưa có đơn giao thành công. Đặt một đơn để giữ chuỗi, chấm tắt khi đơn giao xong.',
+          'Khi đã cài đặt ứng dụng, một số thiết bị còn hiện số trên biểu tượng ứng dụng (tùy hệ điều hành và trình duyệt).'
+        ]) },
         { id: 'custom', h: 'Mục lục và Cài đặt', b: dUl([
           'Bấm biểu tượng 3 gạch ở góc trên bên trái để mở <b>Mục lục</b>.',
           '<b>Cài đặt</b>: chọn giao diện Sáng, Tối hoặc Hệ thống.',
@@ -3967,7 +4058,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
             ['Cài đặt', 'Nhớ giao diện, phông chữ, cỡ chữ và âm lượng.'],
             ['Giỏ hàng và thanh toán', 'Nhớ món trong giỏ, cách thanh toán đã chọn và mã giảm giá đã áp dụng.'],
             ['Đơn hàng', 'Hiển thị đơn đang đến, Deal đã mua, Lịch sử, Đơn nháp và món xem gần đây.'],
-            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, xu, chuỗi ngày, Shipper, nhiệm vụ và voucher đã nhận.'],
+            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, xu, chuỗi ngày, Shipper, nhiệm vụ, voucher đã nhận và những mục bạn đã xem (để tắt chấm đỏ).'],
             ['Mã trình duyệt ngẫu nhiên', 'Để đếm lượt truy cập một lần cho mỗi trình duyệt. Mã này không gắn với tên hay tài khoản.'],
             ['Ảnh món và tệp của trang', 'Lưu để xem được khi không có mạng và mở trang nhanh hơn.']
           ]) + dP('Các dữ liệu này nằm trong bộ nhớ của trình duyệt (localStorage, IndexedDB và Cache Storage) ngay trên máy bạn, không gửi lên máy chủ.') },
@@ -4076,6 +4167,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function render() {
     stopTrack(); bnDestroy();
     var r = parseRoute(), html = '';
+    if (r.name !== 'shippers') ui.shNew = null;
+    else if (!ui.shNew) { ui.shNew = {}; Object.keys(S.game.owned).forEach(function (k) { if (!S.seen.sh[k]) ui.shNew[k] = 1; }); }   /* nhớ Shipper mới để đánh dấu trong lưới */
     if (r.name !== 'checkout') { ui.cardEdit = false; ui.cardDraft = ''; }     /* rời trang Thanh toán → bỏ sửa dở, số thẻ luôn bị che */
     try {
       if (r.name === 'dish' && !DISH_BY_ID[r.arg]) { replaceTo('#/'); return; }
@@ -4104,6 +4197,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (r.name === 'orders') ui.ordSig = ordersSig();
     if (r.name === 'track') startTrack(findOrder(r.arg));
     otpUpdate();
+    autoSee(); refreshDots();
   }
   function rerender() {
     var y = window.pageYOffset;
@@ -4440,6 +4534,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (changed) save();
     try { otpUpdate(); } catch (e) { /* bỏ qua */ }
     if (ui.ready) { try { gameTick(); } catch (e) { try { console.error(e); } catch (x) { /* bỏ qua */ } } }
+    try { autoSee(); refreshDots(); } catch (e) { /* bỏ qua */ }
     if (r.name === 'orders') {
       var sig = ordersSig();
       if (sig !== ui.ordSig) {
