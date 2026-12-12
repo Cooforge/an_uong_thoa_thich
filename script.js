@@ -14,7 +14,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
    noodle, rice, bread, bun, salad, seafood, hotpot, snack, region, dessert, other),
    name, price, rating, img (link ảnh — để '' nếu
    muốn dùng ảnh minh họa tự động), spices (Gia vị), sides (Ăn kèm),
-   sizes (Kích thước — ghi sizes: DISH_SIZES để món có 3 cỡ Nhỏ/Vừa/Lớn, bỏ dòng này nếu món không có cỡ).
+   sizes (Kích thước — ghi sizes: DISH_SIZES để món có 3 cỡ Nhỏ/Vừa/Lớn, bỏ dòng này nếu món không có cỡ),
+   sold (số lượt đánh giá, hiện cạnh ngôi sao dạng 5,2K+ — ví dụ sold: 5200).
    Mọi thứ khác (tìm kiếm, sắp xếp, giỏ hàng…) tự cập nhật theo.
    ---------------------------------------------------------------------------- */
 
@@ -212,7 +213,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   var DISHES = [
     /* ================= Món phở và món nước (10 món, đúng theo yêu cầu của bạn) ================= */
     {
-      id: 'pho-bo', cat: 'noodle', name: 'Phở bò', price: 65000, rating: 4.9,
+      id: 'pho-bo', sold: 5200, cat: 'noodle', name: 'Phở bò', price: 65000, rating: 4.9,
       img: 'https://i.ibb.co/VYgJY9mw/8ce5f8f6be5bef52542fd1aa5a12aca3-1.jpg',
       emoji: '🍜', hue: 18,
       spices: [['Tương đen', 5000], ['Tương ớt', 5000], ['Chanh', 3000], ['Giấm tỏi', 3000], ['Sa tế', 5000]],
@@ -220,7 +221,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'pho-ga', cat: 'noodle', name: 'Phở gà', price: 60000, rating: 4.8,
+      id: 'pho-ga', sold: 3100, cat: 'noodle', name: 'Phở gà', price: 60000, rating: 4.8,
       img: 'https://i.ibb.co/9k1vFmyG/fb47d4bc5d4026195d47d5796f8db36c.jpg',
       emoji: '🍜', hue: 48,
       spices: [['Chanh', 3000], ['Tương ớt', 5000], ['Tiêu đen', 2000], ['Giấm tỏi', 3000]],
@@ -228,7 +229,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'bun-bo-hue', cat: 'noodle', name: 'Bún bò Huế', price: 65000, rating: 4.9,
+      id: 'bun-bo-hue', sold: 4700, cat: 'noodle', name: 'Bún bò Huế', price: 65000, rating: 4.9,
       img: 'https://i.ibb.co/spv2ryVN/e46416da2f062d39468d6e448aac39e5.jpg',
       emoji: '🍜', hue: 8,
       spices: [['Sa tế', 5000], ['Mắm ruốc', 5000], ['Chanh', 3000], ['Ớt tươi', 3000]],
@@ -236,7 +237,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'hu-tieu', cat: 'noodle', name: 'Hủ tiếu Nam Vang', price: 60000, rating: 4.8,
+      id: 'hu-tieu', sold: 2600, cat: 'noodle', name: 'Hủ tiếu Nam Vang', price: 60000, rating: 4.8,
       img: 'https://i.ibb.co/0jJzKz45/c7cc7e1f51fe68fac7fe95ae4c55afd7-2.jpg',
       emoji: '🍜', hue: 200,
       spices: [['Tương đen', 5000], ['Tương ớt', 5000], ['Giấm ớt', 3000], ['Tiêu', 2000]],
@@ -244,7 +245,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'bun-rieu-cua', cat: 'noodle', name: 'Bún riêu cua', price: 55000, rating: 4.8,
+      id: 'bun-rieu-cua', sold: 3400, cat: 'noodle', name: 'Bún riêu cua', price: 55000, rating: 4.8,
       img: 'https://i.ibb.co/HLSx54hm/c7753a4b47c0bae15945d482f8875f5b.jpg',
       emoji: '🍜', hue: 14,
       spices: [['Mắm tôm', 5000], ['Mắm me', 5000], ['Chanh', 3000], ['Ớt chưng', 5000]],
@@ -252,7 +253,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'bun-mam', cat: 'noodle', name: 'Bún mắm', price: 65000, rating: 4.8,
+      id: 'bun-mam', sold: 1800, cat: 'noodle', name: 'Bún mắm', price: 65000, rating: 4.8,
       img: 'https://i.ibb.co/fzyMdCBr/22257db3ed183e5f5bd9f02368f7cf8c.jpg',
       emoji: '🍜', hue: 36,
       spices: [['Ớt tươi', 3000], ['Chanh', 3000], ['Nước mắm', 3000], ['Sa tế', 5000]],
@@ -260,7 +261,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'bun-cha', cat: 'noodle', name: 'Bún chả Hà Nội', price: 60000, rating: 4.9,
+      id: 'bun-cha', sold: 4100, cat: 'noodle', name: 'Bún chả Hà Nội', price: 60000, rating: 4.9,
       img: 'https://i.ibb.co/mrvjqBz4/2f31148eb0fc332cbc552e720ad9bbfd-3.jpg',
       emoji: '🍜', hue: 28,
       spices: [['Nước mắm chua ngọt', 5000], ['Giấm', 3000], ['Tỏi', 2000], ['Ớt', 3000]],
@@ -268,7 +269,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'bun-thit-nuong', cat: 'noodle', name: 'Bún thịt nướng', price: 55000, rating: 4.8,
+      id: 'bun-thit-nuong', sold: 2900, cat: 'noodle', name: 'Bún thịt nướng', price: 55000, rating: 4.8,
       img: 'https://i.ibb.co/RGD1vBmz/251e6f0ecdba7037153961953d545924.jpg',
       emoji: '🍜', hue: 24,
       spices: [['Nước mắm', 5000], ['Mỡ hành', 5000], ['Đậu phộng rang', 5000], ['Ớt', 3000]],
@@ -276,7 +277,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'banh-canh-cua', cat: 'noodle', name: 'Bánh canh cua', price: 65000, rating: 4.8,
+      id: 'banh-canh-cua', sold: 2200, cat: 'noodle', name: 'Bánh canh cua', price: 65000, rating: 4.8,
       img: 'https://i.ibb.co/YBd2fJHX/4adcbcc4a2d60b1af9b4263fcbcb996e.jpg',
       emoji: '🍜', hue: 32,
       spices: [['Tiêu', 2000], ['Nước mắm', 3000], ['Ớt sa tế', 5000], ['Chanh', 3000]],
@@ -284,7 +285,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       sizes: DISH_SIZES
     },
     {
-      id: 'mi-quang', cat: 'noodle', name: 'Mì Quảng', price: 60000, rating: 4.9,
+      id: 'mi-quang', sold: 3600, cat: 'noodle', name: 'Mì Quảng', price: 60000, rating: 4.9,
       img: 'https://i.ibb.co/zVDQD6wZ/fa2154fc7678e0cd086958c2a2012f01-2.jpg',
       emoji: '🍜', hue: 46,
       spices: [['Ớt xanh', 3000], ['Nước mắm', 3000], ['Chanh', 3000], ['Đậu phộng', 5000]],
@@ -295,37 +296,37 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     /* ---- Các món mẫu thêm vào để các trang nhóm món có nội dung.
             Ảnh minh họa được vẽ tự động; bạn có thể thay bằng link ảnh thật ở mục img. ---- */
     {
-      id: 'com-tam', cat: 'rice', name: 'Cơm tấm sườn bì chả', price: 40000, rating: 4.9, img: '', emoji: '🍚', hue: 340,
+      id: 'com-tam', sold: 6300, cat: 'rice', name: 'Cơm tấm sườn bì chả', price: 40000, rating: 4.9, img: '', emoji: '🍚', hue: 340,
       spices: [['Ớt tươi', 1000], ['Tương ớt', 2000], ['Mỡ hành', 3000], ['Nước mắm pha thêm', 2000]],
       sides:  [['Trứng ốp la', 8000], ['Chả trứng', 10000], ['Bì', 8000], ['Đồ chua', 4000]]
     },
     {
-      id: 'com-ga-hoi-an', cat: 'rice', name: 'Cơm gà Hội An', price: 36000, rating: 4.7, img: '', emoji: '🍚', hue: 52,
+      id: 'com-ga-hoi-an', sold: 1500, cat: 'rice', name: 'Cơm gà Hội An', price: 36000, rating: 4.7, img: '', emoji: '🍚', hue: 52,
       spices: [['Muối tiêu chanh', 2000], ['Ớt tươi', 1000], ['Tương ớt', 2000], ['Nước mắm gừng', 3000]],
       sides:  [['Rau răm', 3000], ['Gỏi gà', 12000], ['Canh', 8000], ['Đùi gà thêm', 20000]]
     },
     {
-      id: 'com-chien', cat: 'rice', name: 'Cơm chiên Dương Châu', price: 34000, rating: 4.5, img: '', emoji: '🍚', hue: 90,
+      id: 'com-chien', sold: 1200, cat: 'rice', name: 'Cơm chiên Dương Châu', price: 34000, rating: 4.5, img: '', emoji: '🍚', hue: 90,
       spices: [['Tương ớt', 2000], ['Tương cà', 2000], ['Ớt tươi', 1000]],
       sides:  [['Trứng ốp la', 8000], ['Canh rong biển', 10000], ['Dưa leo', 3000], ['Xúc xích', 8000]]
     },
     {
-      id: 'com-dua-bo', cat: 'rice', name: 'Cơm rang dưa bò', price: 38000, rating: 4.6, img: '', emoji: '🍚', hue: 130,
+      id: 'com-dua-bo', sold: 900, cat: 'rice', name: 'Cơm rang dưa bò', price: 38000, rating: 4.6, img: '', emoji: '🍚', hue: 130,
       spices: [['Ớt tươi', 1000], ['Tương ớt', 2000], ['Chanh', 2000]],
       sides:  [['Trứng ốp la', 8000], ['Dưa chuột muối', 4000], ['Canh', 8000], ['Bò thêm', 20000]]
     },
     {
-      id: 'com-thit-kho', cat: 'rice', name: 'Cơm thịt kho trứng', price: 33000, rating: 4.8, img: '', emoji: '🍚', hue: 24,
+      id: 'com-thit-kho', sold: 2100, cat: 'rice', name: 'Cơm thịt kho trứng', price: 33000, rating: 4.8, img: '', emoji: '🍚', hue: 24,
       spices: [['Ớt tươi', 1000], ['Nước mắm tỏi ớt', 2000], ['Tiêu', 1000]],
       sides:  [['Trứng kho thêm', 6000], ['Canh chua', 10000], ['Dưa cải', 4000], ['Thịt kho thêm', 15000]]
     },
     {
-      id: 'banh-mi', cat: 'bread', name: 'Bánh mì thịt nướng', price: 18000, rating: 4.7, img: '', emoji: '🥖', hue: 40,
+      id: 'banh-mi', sold: 7800, cat: 'bread', name: 'Bánh mì thịt nướng', price: 18000, rating: 4.7, img: '', emoji: '🥖', hue: 40,
       spices: [['Ớt tươi', 1000], ['Tương ớt', 2000], ['Pate thêm', 3000]],
       sides:  [['Trứng ốp la', 8000], ['Chả lụa thêm', 10000], ['Dưa leo', 2000], ['Đồ chua', 3000]]
     },
     {
-      id: 'goi-cuon', cat: 'bun', name: 'Gỏi cuốn tôm thịt', price: 30000, rating: 4.8, img: '', emoji: '🥗', hue: 150,
+      id: 'goi-cuon', sold: 2400, cat: 'bun', name: 'Gỏi cuốn tôm thịt', price: 30000, rating: 4.8, img: '', emoji: '🥗', hue: 150,
       spices: [['Tương đậu phộng', 3000], ['Mắm nêm', 3000], ['Ớt tươi', 1000]],
       sides:  [['Rau thơm', 4000], ['Bún', 5000], ['Tôm thêm', 15000]]
     }
@@ -821,6 +822,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       vid: '',           // mã ngẫu nhiên của trình duyệt (đếm lượt truy cập)
       visit: { done: false, total: 0 },
       pillOff: {},       // {mã đơn: 1} — đơn đã bấm ✕ trên thanh theo dõi nổi
+      fav: {},           // món yêu thích {mã món: 1}
       seen: { o: {}, t: '', sh: {} },   // đã xem: đơn đã giao {mã: 1} · ngày đã xem Hồ sơ · Shipper đã xem (để tắt chấm đỏ)
       game: defaultGame()   // XP · xu · Shipper · chuỗi ngày · nhiệm vụ · thành tích
     };
@@ -874,6 +876,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (isObj(raw.visit)) s.visit = { done: !!raw.visit.done, total: Math.max(0, parseInt(raw.visit.total, 10) || 0) };
     if (isObj(raw.pillOff)) s.orders.forEach(function (o) { if (raw.pillOff[o.id]) s.pillOff[o.id] = 1; });
     s.game = normalizeGame(raw.game);
+    if (isObj(raw.fav)) Object.keys(raw.fav).forEach(function (k) { if (DISH_BY_ID[k] && raw.fav[k]) s.fav[k] = 1; });
     var sn = raw.seen, now0 = Date.now();
     if (isObj(sn)) {
       if (isObj(sn.o)) s.orders.forEach(function (o) { if (sn.o[o.id]) s.seen.o[o.id] = 1; });
@@ -1317,6 +1320,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
     alert: '<circle cx="12" cy="12" r="10"/><path d="M12 7v6"/><path d="M12 17h.01"/>',
     bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
     truck: '<path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
     store: '<path d="M3 9 5 4h14l2 5"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/>',
     clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
@@ -1733,6 +1737,24 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<h1 class="pgtitle">' + title + (sub ? '<small>' + sub + '</small>' : '') + '</h1>' + (noCart ? '' : cartBtn()) + '</div>';
   }
   function rateHtml(r) { return '<span class="rate">' + ic('star') + '<span>' + rate1(r) + '</span></span>'; }
+  /* 5200 → "5,2K+"; 900 → "900+" */
+  function kText(n) {
+    n = Math.max(0, parseInt(n, 10) || 0);
+    if (n < 1000) return n + '+';
+    var v = Math.floor(n / 100) / 10;
+    return String(v % 1 === 0 ? v : v.toFixed(1)).replace('.', ',') + 'K+';
+  }
+  /* Hàng dưới tên món: ★ điểm (số lượt đánh giá K+) · Free ship */
+  function metaHtml(d, cls) {
+    return '<div class="dish-meta' + (cls ? ' ' + cls : '') + '"><span class="rate">' + ic('star') + '<span class="rv">' + rate1(d.rating) + '</span><span class="sold">(' + kText(d.sold) + ')</span></span>' +
+      '<span class="fship">' + ic('truck') + '<span>Free ship</span></span></div>';
+  }
+  /* Nút Yêu thích: trắng khi chưa bấm, đỏ khi đã bấm. cls 'big' = dạng có chữ (trang chi tiết) */
+  function favBtn(id, cls) {
+    var on = !!S.fav[id], d = DISH_BY_ID[id];
+    return '<button type="button" class="fav' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" data-act="fav" data-id="' + esc(id) + '" aria-pressed="' + on + '" aria-label="Yêu thích: ' + esc(d.name) + '" title="Yêu thích">' +
+      ic('heart') + (cls === 'big' ? '<span>Yêu thích</span>' : '') + '</button>';
+  }
 
   function tbtn(id, icon, label) {
     var open = !!ui.open[id];
@@ -1810,9 +1832,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
   function dishCard(d, i) {
     return '<article class="dish">' +
-      '<button type="button" class="thumb" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + rateHtml(d.rating) + '</button>' +
+      '<button type="button" class="thumb" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + '</button>' + favBtn(d.id) +
       '<div class="dish-body"><span class="price">' + money(d.price) + '</span>' +
-      '<button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' +
+      '<button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' + metaHtml(d) +
       '<div class="add-wrap">' + addBtnHtml(d) + '</div></div></article>';
   }
   function gridInner(list) {
@@ -1995,16 +2017,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ---- Chi tiết món ---- */
-  function galleryOf(d) {
-    var g = [
-      { n: 'Toàn cảnh', s: 1, o: '50% 50%', art: false },
-      { n: 'Cận cảnh', s: 1.7, o: '32% 42%', art: false },
-      { n: 'Chi tiết', s: 2.4, o: '72% 66%', art: false }
-    ];
-    if (d.img) g.push({ n: 'Minh họa', s: 1, o: '50% 50%', art: true });
-    return g;
-  }
-  function galSrc(d, g) { return g.art ? dishArt(d) : imgSrc(d); }
   function optBtn(kind, name, price, on, act) {
     return '<button type="button" class="opt' + (on ? ' active' : '') + '" role="checkbox" aria-checked="' + on + '" data-act="' + (act || 'opt') + '" data-kind="' + kind + '" data-name="' + esc(name) + '">' +
       '<span class="tick">' + ic('check') + '</span><span>' + (name ? esc(name) : 'Không có') + ' <span class="sub">– ' + money(price) + '</span></span></button>';
@@ -2044,19 +2056,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
   function viewDish(id) {
     var d = DISH_BY_ID[id];
-    if (ui.nav !== 'back' || !ui.detail || ui.detail.id !== id) ui.detail = { id: id, spices: [], sides: [], size: defSize(d), qty: 1, img: 0 };
+    if (ui.nav !== 'back' || !ui.detail || ui.detail.id !== id) ui.detail = { id: id, spices: [], sides: [], size: defSize(d), qty: 1 };
     touchRecent(id);
-    var det = ui.detail, gal = galleryOf(d), g0 = gal[det.img] || gal[0];
-    var thumbs = gal.map(function (g, i) {
-      return '<button type="button" class="' + (i === det.img ? 'active' : '') + '" data-act="thumb" data-i="' + i + '" aria-label="' + esc(g.n) + '">' +
-        '<img src="' + esc(galSrc(d, g)) + '" data-art="' + esc(dishArt(d)) + '" alt="" loading="lazy" decoding="async" draggable="false" style="transform:scale(' + g.s + ');transform-origin:' + g.o + '"></button>';
-    }).join('');
+    var det = ui.detail;
     return '<section class="page">' + pghead('Chi tiết món', '') +
       '<div class="detail"><div class="gallery"><div class="stage">' +
-      '<img id="stage-img" src="' + esc(galSrc(d, g0)) + '" data-art="' + esc(dishArt(d)) + '" alt="' + esc(d.name) + '" decoding="async" draggable="false" style="transform:scale(' + g0.s + ');transform-origin:' + g0.o + '">' +
-      '<span class="cap" id="stage-cap">' + esc(g0.n) + '</span></div><div class="thumbs" id="thumbs">' + thumbs + '</div></div>' +
+      '<img id="stage-img" src="' + esc(imgSrc(d)) + '" data-art="' + esc(dishArt(d)) + '" alt="' + esc(d.name) + '" decoding="async" draggable="false">' +
+      favBtn(d.id, 'big') + '</div></div>' +
       '<div class="info"><h1>' + esc(d.name) + '</h1>' +
-      '<div class="rate">' + ic('star') + '<span>' + rate1(d.rating) + '</span><span class="out">/ 5,0</span></div>' +
+      metaHtml(d, 'big') +
       '<div class="big-price">' + money(d.price) + '</div>' +
       optGroup('🌶️ Gia vị:', 'spice', d.spices, det.spices) + optGroup('🥬 Ăn kèm:', 'side', d.sides, det.sides) + sizeGroup('📏 Kích thước:', d.sizes, det.size) +
       '<div class="qty-row"><span class="lbl">Số lượng</span><div class="qty"><button type="button" data-act="qty" data-v="-1" aria-label="Giảm số lượng"' + (det.qty <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button>' +
@@ -2075,15 +2083,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var q = $('#d-qty'); if (q) q.textContent = det.qty;
     var minus = $('[data-act="qty"][data-v="-1"]'); if (minus) minus.disabled = det.qty <= 1;
     var t = $('#d-total'); if (t) { t.textContent = money(detailUnit() * det.qty); t.classList.remove('bump'); }
-    var gal = galleryOf(d), g = gal[det.img] || gal[0];
-    var si = $('#stage-img');
-    if (si) {
-      var src = galSrc(d, g);
-      if (si.getAttribute('src') !== src) { delete si.dataset.fb; si.src = src; }
-      si.style.transform = 'scale(' + g.s + ')'; si.style.transformOrigin = g.o;
-    }
-    var cap = $('#stage-cap'); if (cap) cap.textContent = g.n;
-    $$('#thumbs button').forEach(function (b, i) { b.classList.toggle('active', i === det.img); });
   }
 
   /* ---- Giỏ hàng ---- */
@@ -3328,7 +3327,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var q = ui.qa, d = DISH_BY_ID[q.id];
     return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng">' + ic('x') + '</button>' +
       '<div class="qa-top"><span class="qa-pic">' + imgTag(d) + '</span><div class="qa-info"><h2 class="qa-name">' + esc(d.name) + '</h2>' +
-      '<div class="rate">' + ic('star') + '<span>' + rate1(d.rating) + '</span><span class="out">/ 5,0</span></div>' +
+      metaHtml(d) +
       '<div class="qa-price">' + money(d.price) + '</div></div></div>' +
       '<div class="qa-scroll">' +
       optGroup('🌶️ Gia vị:', 'spice', d.spices, q.spices, 'qa-opt') + optGroup('🥬 Ăn kèm:', 'side', d.sides, q.sides, 'qa-opt') + sizeGroup('📏 Kích thước:', d.sizes, q.size, 'qa-opt') +
@@ -4200,7 +4199,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           '<b>Tìm kiếm</b>: gõ tên món ở ô tìm kiếm trên Trang chủ, không cần gõ dấu. Khi bắt đầu gõ, trang tìm trong tất cả các nhóm.',
           '<b>Nhóm món</b>: thanh nhóm món nằm dưới ô Đơn hàng, vuốt ngang sang trái hoặc phải để xem hết (máy tính: kéo chuột hoặc bấm mũi tên hai đầu). Có nút <b>All</b> (tất cả món) và 11 nhóm như Món phở và món nước, Món cơm và xôi, Món bánh mì và bánh Việt Nam…; mỗi nút có Emoji và số món. Bấm vào nhóm nào thì nút đó tự đổi màu và các món của nhóm hiện ngay bên dưới, không chuyển sang trang khác; tiêu đề chữ lớn đổi theo tên nhóm kèm số món. Nhóm chưa có món sẽ hiện 0. Bấm <b>All</b> để xem lại tất cả, các món được xếp theo từng nhóm.',
           '<b>Sắp xếp</b>: theo giá Cao đến Thấp hoặc Thấp đến Cao. Bấm lại mục đang chọn để bỏ sắp xếp.',
-          '<b>Chi tiết món</b>: chọn Gia vị và Ăn kèm (chọn được nhiều), chọn Kích thước Nhỏ (S), Vừa (M) hoặc Lớn (L) nếu món có cỡ (mặc định Vừa (M)), chỉnh số lượng rồi bấm Thêm vào giỏ hàng hoặc Mua ngay. Cùng một món nhưng khác kích thước sẽ nằm ở hai dòng riêng trong giỏ.',
+          '<b>Chi tiết món</b>: chọn Gia vị và Ăn kèm (chọn được nhiều), chọn Kích thước Nhỏ (S), Vừa (M) hoặc Lớn (L) nếu món có cỡ (mặc định Vừa (M)), chỉnh số lượng rồi bấm Thêm vào giỏ hàng hoặc Mua ngay. Cùng một món nhưng khác kích thước sẽ nằm ở hai dòng riêng trong giỏ. Dưới tên món có ngôi sao điểm đánh giá kèm số lượt đánh giá (ví dụ 5,2K+) và chữ Free ship.',
+          '<b>Yêu thích</b>: nút trái tim màu trắng ở góc phải trên ảnh món. Bấm vào thì nút chuyển sang màu đỏ (đã yêu thích), bấm lại để bỏ. Món yêu thích được lưu trên máy của bạn.',
           '<b>ADD +</b> trên thẻ món mở khung thêm nhanh: chọn gia vị, ăn kèm, kích thước, số lượng rồi bấm Thêm vào giỏ hàng.',
           '<b>Xem gần đây</b>: nằm ở cuối Trang chủ, liệt kê các món bạn vừa mở.'
         ]) },
@@ -4273,6 +4273,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           dTbl(['Dữ liệu', 'Dùng để'], [
             ['Cài đặt', 'Nhớ giao diện, phông chữ, cỡ chữ và âm lượng.'],
             ['Giỏ hàng và thanh toán', 'Nhớ món trong giỏ, cách thanh toán đã chọn và mã giảm giá đã áp dụng.'],
+            ['Món yêu thích', 'Nhớ những món bạn đã bấm nút trái tim.'],
             ['Đơn hàng', 'Hiển thị đơn đang đến, Deal đã mua, Lịch sử, Đơn nháp và món xem gần đây.'],
             ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, xu, chuỗi ngày, Shipper, nhiệm vụ, voucher đã nhận và những mục bạn đã xem (để tắt chấm đỏ).'],
             ['Mã trình duyệt ngẫu nhiên', 'Để đếm lượt truy cập một lần cho mỗi trình duyệt. Mã này không gắn với tên hay tài khoản.'],
@@ -4600,7 +4601,19 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       updateDetail();
     },
     qty: function (el) { ui.detail.qty = clamp(ui.detail.qty + parseInt(el.dataset.v, 10), 1, 99); updateDetail(); },
-    thumb: function (el) { ui.detail.img = parseInt(el.dataset.i, 10) || 0; updateDetail(); },
+    fav: function (el) {
+      var id = el.dataset.id, d = DISH_BY_ID[id];
+      if (!d) return;
+      var on = !S.fav[id];
+      if (on) S.fav[id] = 1; else delete S.fav[id];
+      save();
+      $$('.fav[data-id="' + id + '"]').forEach(function (b) {
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        if (on && !reduceMotion) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+      });
+      if (on) sfx('ok');
+      toast(on ? 'Đã thêm “' + d.name + '” vào Yêu thích' : 'Đã bỏ “' + d.name + '” khỏi Yêu thích');
+    },
     add: function () {
       var det = ui.detail, d = DISH_BY_ID[det.id];
       addToCart(det.id, det.spices.slice(), det.sides.slice(), det.qty, det.size);
