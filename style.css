@@ -497,18 +497,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .dish:active .thumb { transform: scale(.98); }
 .dish-body { display: grid; gap: .3rem; flex: 1; align-content: start; justify-items: start; padding: 0 .15rem; }
 .dish .price {
-  position: relative; z-index: 1; display: inline-block; margin: -1.2rem 0 .15rem .5rem;
-  padding: .12rem .75rem .12rem 1.2rem; background: var(--yellow); color: #0a0a0a;
-  font-size: 1.28rem; line-height: 1.25; font-variant-numeric: tabular-nums;
-  transform: rotate(-3deg); transform-origin: left center;
-  clip-path: polygon(.6rem 0, 100% 0, 100% 100%, .6rem 100%, 0 50%);
-  transition: transform .35s cubic-bezier(.3, 1.6, .5, 1);
+  display: block; margin: .1rem 0 .15rem; color: var(--price);
+  font-size: 1.5rem; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
-.dish .price::before {
-  content: ""; position: absolute; left: .62rem; top: 50%; width: .3rem; height: .3rem; margin-top: -.15rem;
-  border-radius: 50%; background: rgba(10, 10, 10, .8);
-}
-.dish:hover .price { transform: rotate(0) translateY(-.15rem); }
 .dish-name {
   display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   padding: 0; border: 0; background: transparent; text-align: left; font-weight: 700; font-size: 1.04rem; line-height: 1.3; min-height: 2.6em;

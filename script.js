@@ -1833,8 +1833,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function dishCard(d, i) {
     return '<article class="dish">' +
       '<button type="button" class="thumb" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + '</button>' + favBtn(d.id) +
-      '<div class="dish-body"><span class="price">' + money(d.price) + '</span>' +
+      '<div class="dish-body">' +
       '<button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' + metaHtml(d) +
+      '<span class="price">' + money(d.price) + '</span>' +
       '<div class="add-wrap">' + addBtnHtml(d) + '</div></div></article>';
   }
   function gridInner(list) {
