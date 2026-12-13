@@ -837,7 +837,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var sides = (Array.isArray(l.sides) ? l.sides : []).filter(function (n) { return d.sides.some(function (o) { return o.name === n; }); });
     var size = sizeFor(d, l.size);
     var qty = clamp(parseInt(l.qty, 10) || 1, 1, 99);
-    return { key: lineKey(d.id, spices, sides, size), id: d.id, spices: spices, sides: sides, size: size, qty: qty, sel: l.sel !== false };
+    return { key: lineKey(d.id, spices, sides, size), id: d.id, spices: spices, sides: sides, size: size, qty: qty };
   }
 
   function normalizeState(raw) {
@@ -1404,8 +1404,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     size = sizeFor(d, size);
     var key = lineKey(id, spices, sides, size);
     var hit = S.cart.filter(function (l) { return l.key === key; })[0];
-    if (hit) { hit.qty = clamp(hit.qty + qty, 1, 99); hit.sel = true; }
-    else S.cart.push({ key: key, id: id, spices: spices, sides: sides, size: size, qty: clamp(qty, 1, 99), sel: true });
+    if (hit) hit.qty = clamp(hit.qty + qty, 1, 99);
+    else S.cart.push({ key: key, id: id, spices: spices, sides: sides, size: size, qty: clamp(qty, 1, 99) });
     save();
     syncBadges(true);
     taskEvent('cart');
@@ -1985,9 +1985,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<section class="player" id="player" aria-label="Thông tin người chơi">' + playerHtml() + '</section>' +
       '<div class="toolbar">' + tbtn('sort', 'sort', 'Sắp xếp') + tbtn('share', 'share', 'Chia sẻ') + '</div>' +
       collapse('settings', themePanel()) + collapse('font', fontPanel()) + collapse('sort', sortPanel()) + collapse('share', sharePanel()) +
-      '<div class="quick">' +
-      '<button type="button" class="tile tile-1" data-act="go" data-go="#/orders"><span class="emo">🧾</span><span class="lbl">Đơn hàng' + dotHtml('orders', 'rd-i rd-l') + '</span><span class="cnt" id="orders-cnt">' + S.orders.length + ' đơn</span></button>' +
-      '</div>' +
       '<section class="home-menu" id="home-menu" aria-label="Thực đơn">' + catbarHtml() +
       '<p class="sr-only" id="cat-live" role="status" aria-live="polite"></p>' +
       '<div class="sec-head" id="list-head"' + (ui.q.trim() ? '' : ' hidden') + '><h2 class="sec-title" id="list-title">' + listTitle(list.length) + '</h2></div>' +
@@ -1995,7 +1992,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<section class="sec recent-sec"><div class="sec-head"><h2 class="sec-title">Xem gần đây</h2>' +
       '<button type="button" class="link-more" data-act="go" data-go="#/recent"><span>Xem thêm</span>' + ic('chevR') + '</button></div>' +
       (rec.length ? '<div class="recent-list">' + rec.map(function (r) { return recentCard(r, false); }).join('') + '</div>'
-        : emptyBlock('👀', 'Bạn chưa xem món nào. Hãy bấm vào một món ở thực đơn nhé!')) + '</section></section>';
+        : emptyBlock('👀', 'Bạn chưa xem món nào. Hãy bấm vào một món ở thực đơn nhé!')) + '</section>' +
+      ordersDock() + '</section>';
+  }
+  /* Thanh dính đáy Trang chủ: số đơn đã đặt + "Xem đơn hàng" (thay cho ô Đơn hàng cũ) */
+  function ordersDock() {
+    return '<button type="button" class="odock" id="odock" data-act="go" data-go="#/orders">' +
+      '<span class="od-l"><span class="od-n">' + S.orders.length + '</span><span class="od-t">đơn đã đặt</span></span>' +
+      '<span class="od-r"><span>Xem đơn hàng</span><span class="od-e" aria-hidden="true">📜</span>' + ic('chevR') + '</span>' +
+      dotHtml('orders', 'rd-a rd-od') + '</button>';
   }
   function listTitle(n) {
     return ui.q.trim() ? 'Kết quả cho “' + esc(ui.q.trim()) + '” <span class="count-pill">' + n + '</span>' : '';
@@ -2087,28 +2092,24 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ---- Giỏ hàng ---- */
-  function cartSelected() { return S.cart.filter(function (l) { return l.sel; }); }
   function cartLine(l, i) {
     var d = DISH_BY_ID[l.id], ot = optText(l);
     return '<li class="ci" style="--i:' + Math.min(i, 12) + '">' +
-      '<button type="button" class="check' + (l.sel ? ' on' : '') + '" data-act="c-sel" data-key="' + esc(l.key) + '" role="checkbox" aria-checked="' + l.sel + '" aria-label="Chọn món này">' + ic('check') + '</button>' +
       '<button type="button" class="pic" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + '</button>' +
       '<div class="meta"><button type="button" class="nm" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' +
       (ot ? '<span class="opts">' + esc(ot) + '</span>' : '') + '<span class="unit">' + money(unitPrice(l)) + '</span></div>' +
-      '<div class="ci-side"><div class="qty sm"><button type="button" data-act="c-qty" data-key="' + esc(l.key) + '" data-v="-1" aria-label="Giảm"' + (l.qty <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button>' +
+      '<div class="ci-side"><div class="qty sm"><button type="button" data-act="c-qty" data-key="' + esc(l.key) + '" data-v="-1" aria-label="' + (l.qty <= 1 ? 'Xóa món khỏi giỏ hàng' : 'Giảm') + '">' + ic('minus') + '</button>' +
       '<output>' + l.qty + '</output><button type="button" data-act="c-qty" data-key="' + esc(l.key) + '" data-v="1" aria-label="Tăng">' + ic('plus') + '</button></div>' +
-      '<span class="line-total">' + money(lineTotal(l)) + '</span>' +
-      '<button type="button" class="icon-btn sm del" data-act="c-del" data-key="' + esc(l.key) + '" aria-label="Xóa khỏi giỏ hàng">' + ic('trash') + '</button></div></li>';
+      '<span class="line-total">' + money(lineTotal(l)) + '</span></div></li>';
   }
   function viewCart() {
-    var n = cartQty(), sel = cartSelected(), allOn = S.cart.length > 0 && sel.length === S.cart.length;
+    var n = cartQty();
     return '<section class="page' + (ui.still ? ' still' : '') + '">' + pghead('Giỏ hàng (' + n + ')', '', true) +
       (S.cart.length
         ? '<ul class="cart-list">' + S.cart.map(cartLine).join('') + '</ul>' +
-          '<div class="bar" id="cart-bar"><button type="button" class="all" data-act="c-all" role="checkbox" aria-checked="' + allOn + '"><span class="check' + (allOn ? ' on' : '') + '">' + ic('check') + '</span>Tất cả</button>' +
-          '<div class="sum"><small>Đã chọn ' + qtyOf(sel) + ' món</small><b>' + money(sumLines(sel)) + '</b></div>' +
-          '<button type="button" class="btn btn-pink btn-big" data-act="c-buy">' + ic('bag') + '<span>Mua hàng (' + qtyOf(sel) + ')</span></button></div>' +
-          '<div class="warn" id="cart-warn" hidden>' + ic('alert') + '<span>Bạn vẫn chưa chọn món ăn nào để mua!</span></div>'
+          '<div class="bar" id="cart-bar">' +
+          '<div class="sum"><small>Tạm tính (' + n + ' món)</small><b>' + money(sumLines(S.cart)) + '</b></div>' +
+          '<button type="button" class="btn btn-pink btn-big" data-act="c-buy">' + ic('bag') + '<span>Mua hàng (' + n + ')</span></button></div>'
         : emptyBlock('🛒', 'Giỏ hàng đang trống.', '<button type="button" class="btn btn-pink" data-act="go" data-go="#/">' + ic('home') + 'Đi chọn món</button>')) + '</section>';
   }
 
@@ -4198,7 +4199,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         ]) },
         { id: 'menu', h: 'Tìm và chọn món', b: dUl([
           '<b>Tìm kiếm</b>: gõ tên món ở ô tìm kiếm trên Trang chủ, không cần gõ dấu. Khi bắt đầu gõ, trang tìm trong tất cả các nhóm.',
-          '<b>Nhóm món</b>: thanh nhóm món nằm dưới ô Đơn hàng, vuốt ngang sang trái hoặc phải để xem hết (máy tính: kéo chuột hoặc bấm mũi tên hai đầu). Có nút <b>All</b> (tất cả món) và 11 nhóm như Món phở và món nước, Món cơm và xôi, Món bánh mì và bánh Việt Nam…; mỗi nút có Emoji và số món. Bấm vào nhóm nào thì nút đó tự đổi màu và các món của nhóm hiện ngay bên dưới, không chuyển sang trang khác; tiêu đề chữ lớn đổi theo tên nhóm kèm số món. Nhóm chưa có món sẽ hiện 0. Bấm <b>All</b> để xem lại tất cả, các món được xếp theo từng nhóm.',
+          '<b>Nhóm món</b>: thanh nhóm món nằm phía trên danh sách món, vuốt ngang sang trái hoặc phải để xem hết (máy tính: kéo chuột hoặc bấm mũi tên hai đầu). Có nút <b>All</b> (tất cả món) và 11 nhóm như Món phở và món nước, Món cơm và xôi, Món bánh mì và bánh Việt Nam…; mỗi nút có Emoji và số món. Bấm vào nhóm nào thì nút đó tự đổi màu và các món của nhóm hiện ngay bên dưới, không chuyển sang trang khác; tiêu đề chữ lớn đổi theo tên nhóm kèm số món. Nhóm chưa có món sẽ hiện 0. Bấm <b>All</b> để xem lại tất cả, các món được xếp theo từng nhóm.',
           '<b>Sắp xếp</b>: theo giá Cao đến Thấp hoặc Thấp đến Cao. Bấm lại mục đang chọn để bỏ sắp xếp.',
           '<b>Chi tiết món</b>: chọn Gia vị và Ăn kèm (chọn được nhiều), chọn Kích thước Nhỏ (S), Vừa (M) hoặc Lớn (L) nếu món có cỡ (mặc định Vừa (M)), chỉnh số lượng rồi bấm Thêm vào giỏ hàng hoặc Mua ngay. Cùng một món nhưng khác kích thước sẽ nằm ở hai dòng riêng trong giỏ. Dưới tên món có ngôi sao điểm đánh giá kèm số lượt đánh giá (ví dụ 5,2K+) và chữ Free ship.',
           '<b>Yêu thích</b>: nút trái tim màu trắng ở góc phải trên ảnh món. Bấm vào thì nút chuyển sang màu đỏ (đã yêu thích), bấm lại để bỏ. Món yêu thích được lưu trên máy của bạn.',
@@ -4206,7 +4207,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           '<b>Xem gần đây</b>: nằm ở cuối Trang chủ, liệt kê các món bạn vừa mở.'
         ]) },
         { id: 'pay', h: 'Giỏ hàng và Thanh toán', b: dUl([
-          '<b>Giỏ hàng</b>: đổi số lượng hoặc xóa món trước khi thanh toán.',
+          '<b>Giỏ hàng</b>: bấm + hoặc − để đổi số lượng. Khi món chỉ còn 1, bấm − thì món tự động bị xóa khỏi giỏ. Bấm Mua hàng để thanh toán toàn bộ món trong giỏ.',
           '<b>Mã giảm giá</b>: bấm Sao chép mã ở banner “Giảm 15% Mọi Món” trên Trang chủ (mã <b>AUT15</b>), dán vào thẻ Mã giảm giá ở bước Thanh toán rồi bấm Áp dụng. Mã giảm 15% tiền món, tối đa ₫15.000 mỗi đơn. Bấm dấu × để gỡ mã.',
           '<b>Free Ship</b>: phí giao hàng luôn miễn phí cho mọi đơn, không cần nhập mã.',
           '<b>Cách thanh toán</b>: Thanh toán khi nhận hàng, hoặc Thẻ Visa / Mastercard. Với thẻ, số thẻ luôn bị che; bấm <b>Thay đổi</b> để xem đầy đủ và nhập số mới (số tự chia nhóm 4 chữ số), rồi bấm <b>Lưu</b> hoặc <b>Hủy</b>.',
@@ -4215,7 +4216,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         { id: 'track', h: 'Theo dõi đơn hàng', b: dUl([
           'Sau khi đặt, trang <b>Theo dõi đơn hàng</b> hiện bản đồ, shipper và đồng hồ đếm ngược.',
           'Khi có đơn đang giao, một thanh nổi ở cuối màn hình báo thời gian còn lại. Bấm vào thanh để mở lại trang theo dõi, bấm × để ẩn.',
-          'Ô <b>Đơn hàng</b> ở Trang chủ có 4 tab: Đang đến, Deal đã mua, Lịch sử và Đơn nháp.',
+          'Thanh đỏ <b>Xem đơn hàng</b> dính ở cuối màn hình Trang chủ cho biết số đơn bạn đã đặt. Bấm vào để mở trang Đơn hàng có 4 tab: Đang đến, Deal đã mua, Lịch sử và Đơn nháp.',
           'Ở trang theo dõi, bấm <b>Sao chép đơn hàng</b> để lấy toàn bộ thông tin đơn. Khi đơn giao thành công còn có nút Chia sẻ đơn hàng kèm hình ảnh.'
         ]) },
         { id: 'banner', h: 'Banner, Voucher và Free Ship', b: dUl([
@@ -4232,7 +4233,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           '<b>Shipper</b>: mỗi đơn giao thành công mở khóa 1 Shipper emoji mới, ngẫu nhiên và không trùng. Xem bộ sưu tập trong Hồ sơ.'
         ]) },
         { id: 'dots', h: 'Chấm đỏ thông báo', b: dP('Chấm đỏ nhắc bạn có việc cần xem hoặc nhận. Xem hoặc nhận xong, chấm tự tắt.') + dUl([
-          '<b>Đơn hàng</b> (Trang chủ): có đơn đang đến hoặc vừa giao xong mà bạn chưa xem. Mở đơn để xem, hoặc mở tab Deal đã mua / Lịch sử để tắt chấm.',
+          '<b>Xem đơn hàng</b> (thanh đỏ ở Trang chủ): có đơn đang đến hoặc vừa giao xong mà bạn chưa xem. Mở đơn để xem, hoặc mở tab Deal đã mua / Lịch sử để tắt chấm.',
           '<b>Thẻ người chơi</b> (Trang chủ): có nhiệm vụ mới hôm nay hoặc nhiệm vụ đã xong đang chờ Nhận thưởng. Mở Hồ sơ để xem, bấm Nhận thưởng cho từng nhiệm vụ.',
           '<b>Voucher</b>: banner Voucher Thưởng Xu còn voucher hôm nay chưa nhận. Nhận hết là chấm tắt, hôm sau chấm quay lại.',
           '<b>Shipper</b>: bạn vừa mở khóa Shipper mới. Mở Bộ sưu tập Shipper để tắt chấm; Shipper mới được đánh dấu trong lưới.',
@@ -4409,6 +4410,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     } catch (e) { html = viewCrash(e); }
     appEl.innerHTML = html;
     ui.still = false;
+    document.body.classList.toggle('has-dock', !!$('#odock'));
     syncBadges(false);
     if (r.name === 'home') { renderVisit(); bnInit(); cbInit(); }
     if (r.name === 'orders') ui.ordSig = ordersSig();
@@ -4434,7 +4436,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     $$('.opt', grp).forEach(function (b) { var on = b === el; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)); });
   }
   function cloneLines(lines) {
-    return lines.map(function (l) { return { key: l.key, id: l.id, spices: l.spices.slice(), sides: l.sides.slice(), size: l.size || '', qty: l.qty, sel: true }; });
+    return lines.map(function (l) { return { key: l.key, id: l.id, spices: l.spices.slice(), sides: l.sides.slice(), size: l.size || '', qty: l.qty }; });
   }
   function copyLink() {
     copyText(siteUrl()).then(function () { toast('Đã sao chép link'); taskEvent('share'); }).catch(function () { toast('Không sao chép được link', 'warn'); });
@@ -4623,36 +4625,25 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     },
     buy: function () {
       var det = ui.detail;
-      S.checkout = { items: [{ key: lineKey(det.id, det.spices, det.sides, det.size), id: det.id, spices: det.spices.slice(), sides: det.sides.slice(), size: det.size, qty: det.qty, sel: true }], from: 'buy', draftId: '' };
+      S.checkout = { items: [{ key: lineKey(det.id, det.spices, det.sides, det.size), id: det.id, spices: det.spices.slice(), sides: det.sides.slice(), size: det.size, qty: det.qty }], from: 'buy', draftId: '' };
       saveNow(); go('#/checkout');
     },
 
-    'c-sel': function (el) {
-      var l = S.cart.filter(function (x) { return x.key === el.dataset.key; })[0];
-      if (l) { l.sel = !l.sel; save(); rerender(); }
-    },
-    'c-all': function () {
-      var allOn = S.cart.every(function (l) { return l.sel; });
-      S.cart.forEach(function (l) { l.sel = !allOn; });
-      save(); rerender();
-    },
     'c-qty': function (el) {
       var l = S.cart.filter(function (x) { return x.key === el.dataset.key; })[0];
-      if (l) { l.qty = clamp(l.qty + parseInt(el.dataset.v, 10), 1, 99); save(); rerender(); }
-    },
-    'c-del': function (el) {
-      S.cart = S.cart.filter(function (x) { return x.key !== el.dataset.key; });
-      save(); rerender(); toast('Đã xóa món khỏi giỏ hàng');
-    },
-    'c-buy': function () {
-      var sel = cartSelected();
-      if (!sel.length) {
-        var w = $('#cart-warn'), bar = $('#cart-bar');
-        if (w) { w.hidden = true; void w.offsetWidth; w.hidden = false; clearTimeout(ui.warnT); ui.warnT = setTimeout(function () { var w2 = $('#cart-warn'); if (w2) w2.hidden = true; }, 3800); }
-        if (bar) { bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake'); }
+      if (!l) return;
+      var v = parseInt(el.dataset.v, 10);
+      if (v < 0 && l.qty <= 1) {   /* bấm − khi chỉ còn 1: tự động xóa món khỏi giỏ */
+        var nm = DISH_BY_ID[l.id].name;
+        S.cart = S.cart.filter(function (x) { return x.key !== l.key; });
+        save(); rerender(); sfx('minus'); toast('Đã xóa “' + nm + '” khỏi giỏ hàng');
         return;
       }
-      S.checkout = { items: cloneLines(sel), from: 'cart', draftId: '' };
+      l.qty = clamp(l.qty + v, 1, 99); save(); rerender();
+    },
+    'c-buy': function () {
+      if (!S.cart.length) return;
+      S.checkout = { items: cloneLines(S.cart), from: 'cart', draftId: '' };
       saveNow(); go('#/checkout');
     },
 
