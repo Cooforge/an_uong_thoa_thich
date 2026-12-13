@@ -1416,6 +1416,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       b.textContent = n > 99 ? '99+' : String(n);
       if (bump) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
     });
+    syncCartDock(bump);
   }
   function touchRecent(id) {
     S.recent = S.recent.filter(function (r) { return r.id !== id; });
@@ -1971,7 +1972,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<section class="page' + (ui.still ? ' still' : '') + '" id="home">' +
       '<div class="topbar">' + menuBtn() + '<label class="search">' + ic('search') +
       '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
-      '<button type="button" class="clear" id="q-clear" data-act="clear-q" aria-label="Xóa tìm kiếm"' + (ui.q ? '' : ' hidden') + '>' + ic('x') + '</button></label>' + cartBtn() + '</div>' +
+      '<button type="button" class="clear" id="q-clear" data-act="clear-q" aria-label="Xóa tìm kiếm"' + (ui.q ? '' : ' hidden') + '>' + ic('x') + '</button></label></div>' +
       bannerHtml() +
       '<header class="hero">' +
       '<div class="stickers" aria-hidden="true"><span class="stk s1">🍔</span><span class="stk s2">🍜</span><span class="stk s3">🍚</span><span class="stk s4">🌶️</span></div>' +
@@ -1993,7 +1994,44 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<button type="button" class="link-more" data-act="go" data-go="#/recent"><span>Xem thêm</span>' + ic('chevR') + '</button></div>' +
       (rec.length ? '<div class="recent-list">' + rec.map(function (r) { return recentCard(r, false); }).join('') + '</div>'
         : emptyBlock('👀', 'Bạn chưa xem món nào. Hãy bấm vào một món ở thực đơn nhé!')) + '</section>' +
-      ordersDock() + '</section>';
+      '<div class="dock" id="dock">' + (cartQty() ? cartDock() : ordersDock()) + '</div></section>';
+  }
+  /* Thanh đỏ DUY NHẤT dính đáy Trang chủ: giỏ trống → "N đơn đã đặt · Xem đơn hàng"; giỏ có món → "N món trong giỏ · tổng tiền · Xem giỏ hàng" */
+  function cartDock() {
+    var n = cartQty();
+    return '<button type="button" class="cdock" id="cdock" data-act="go" data-go="#/cart">' +
+      '<span class="cd-l"><span class="cd-n">' + n + '</span><span class="cd-t"><small>món trong giỏ</small><b class="cd-sum">' + money(sumLines(S.cart)) + '</b></span></span>' +
+      '<span class="od-r"><span>Xem giỏ hàng</span><span class="od-e" aria-hidden="true">🛒</span>' + ic('chevR') + '</span></button>';
+  }
+  /* đo chiều cao cụm thanh đáy → --dock-h, để thông báo và thanh theo dõi đơn luôn nằm ngay trên cụm thanh (kể cả khi chữ lớn làm thanh cao hơn) */
+  var dockRO = null;
+  function measureDock() {
+    var d = $('#dock');
+    document.documentElement.style.setProperty('--dock-h', d ? Math.ceil(d.getBoundingClientRect().height) + 'px' : '0px');
+  }
+  function watchDock() {
+    var d = $('#dock');
+    if (dockRO) { try { dockRO.disconnect(); } catch (e) { /* bỏ qua */ } dockRO = null; }
+    measureDock();
+    if (d && window.ResizeObserver) { try { dockRO = new ResizeObserver(measureDock); dockRO.observe(d); } catch (e) { dockRO = null; } }
+  }
+  window.addEventListener('resize', measureDock);
+  /* đổi nội dung thanh đáy tại chỗ khi giỏ đổi (thêm món ở khung ADD +, bấm −, đồng bộ giữa các tab…): có món → thanh giỏ, hết món → thanh đơn hàng */
+  function syncCartDock(bump) {
+    var dock = $('#dock');
+    if (!dock) return;
+    var n = cartQty(), c = $('#cdock'), swap = false;
+    if (n && !c) { dock.innerHTML = cartDock(); swap = true; }
+    else if (!n && !$('#odock')) { dock.innerHTML = ordersDock(); swap = true; }
+    else if (n && c) {
+      var cn = $('.cd-n', c), cs = $('.cd-sum', c), sum = money(sumLines(S.cart));
+      if (cn.textContent !== String(n)) cn.textContent = String(n);
+      if (cs.textContent !== sum) cs.textContent = sum;
+    }
+    var cur = dock.firstElementChild;
+    if (swap && cur && !reduceMotion) { cur.classList.add('in'); }
+    measureDock();
+    if (bump && n) { var b = $('.cd-n', dock); if (b) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } }
   }
   /* Thanh dính đáy Trang chủ: số đơn đã đặt + "Xem đơn hàng" (thay cho ô Đơn hàng cũ) */
   function ordersDock() {
@@ -3419,7 +3457,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function menuHtml() {
     return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng mục lục">' + ic('x') + '</button>' +
       '<h2 class="mn-title"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Mục lục</h2>' +
-      '<ul class="mn-list mn-top">' + mnGo('#/', 'home', 'Trang chủ', '') + '</ul>' +
+      '<ul class="mn-list mn-top">' + mnGo('#/', 'home', 'Trang chủ', '') +
+        mnGo('#/orders', '📜', 'Đơn hàng', (S.orders.length ? S.orders.length + ' đơn' : '') + dotHtml('orders', 'rd-i')) + '</ul>' +
       installCard() +
       mnGroup('Tùy chỉnh', [
         mnAct('menu-panel', ' data-p="settings"', 'gear', 'Cài đặt', ''),
@@ -4193,7 +4232,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       s: [
         { id: 'start', h: 'Bắt đầu nhanh', b: dStep([
           'Ở <b>Trang chủ</b>, bấm vào một món (hoặc bấm <b>ADD +</b> để thêm nhanh).',
-          'Mở <b>Giỏ hàng</b> ở góc trên bên phải, kiểm tra món rồi sang bước <b>Thanh toán</b>.',
+          'Bấm thanh đỏ <b>Xem giỏ hàng</b> ở cuối Trang chủ (hiện khi giỏ có món, thay cho thanh Xem đơn hàng), kiểm tra món rồi sang bước <b>Thanh toán</b>.',
           'Chọn cách thanh toán và bấm <b>Đặt hàng</b>.',
           'Theo dõi shipper trên bản đồ đến khi đơn giao thành công, rồi nhận thưởng.'
         ]) },
@@ -4216,7 +4255,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         { id: 'track', h: 'Theo dõi đơn hàng', b: dUl([
           'Sau khi đặt, trang <b>Theo dõi đơn hàng</b> hiện bản đồ, shipper và đồng hồ đếm ngược.',
           'Khi có đơn đang giao, một thanh nổi ở cuối màn hình báo thời gian còn lại. Bấm vào thanh để mở lại trang theo dõi, bấm × để ẩn.',
-          'Thanh đỏ <b>Xem đơn hàng</b> dính ở cuối màn hình Trang chủ cho biết số đơn bạn đã đặt. Bấm vào để mở trang Đơn hàng có 4 tab: Đang đến, Deal đã mua, Lịch sử và Đơn nháp.',
+          'Thanh đỏ <b>Xem đơn hàng</b> dính ở cuối màn hình Trang chủ cho biết số đơn bạn đã đặt. Bấm vào để mở trang Đơn hàng có 4 tab: Đang đến, Deal đã mua, Lịch sử và Đơn nháp. Khi giỏ có món, thanh này đổi thành <b>Xem giỏ hàng</b>; bạn vẫn vào Đơn hàng được từ <b>Mục lục</b>.',
           'Ở trang theo dõi, bấm <b>Sao chép đơn hàng</b> để lấy toàn bộ thông tin đơn. Khi đơn giao thành công còn có nút Chia sẻ đơn hàng kèm hình ảnh.'
         ]) },
         { id: 'banner', h: 'Banner, Voucher và Free Ship', b: dUl([
@@ -4233,7 +4272,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           '<b>Shipper</b>: mỗi đơn giao thành công mở khóa 1 Shipper emoji mới, ngẫu nhiên và không trùng. Xem bộ sưu tập trong Hồ sơ.'
         ]) },
         { id: 'dots', h: 'Chấm đỏ thông báo', b: dP('Chấm đỏ nhắc bạn có việc cần xem hoặc nhận. Xem hoặc nhận xong, chấm tự tắt.') + dUl([
-          '<b>Xem đơn hàng</b> (thanh đỏ ở Trang chủ): có đơn đang đến hoặc vừa giao xong mà bạn chưa xem. Mở đơn để xem, hoặc mở tab Deal đã mua / Lịch sử để tắt chấm.',
+          '<b>Xem đơn hàng</b> (thanh đỏ ở Trang chủ, hoặc mục Đơn hàng trong Mục lục): có đơn đang đến hoặc vừa giao xong mà bạn chưa xem. Mở đơn để xem, hoặc mở tab Deal đã mua / Lịch sử để tắt chấm.',
           '<b>Thẻ người chơi</b> (Trang chủ): có nhiệm vụ mới hôm nay hoặc nhiệm vụ đã xong đang chờ Nhận thưởng. Mở Hồ sơ để xem, bấm Nhận thưởng cho từng nhiệm vụ.',
           '<b>Voucher</b>: banner Voucher Thưởng Xu còn voucher hôm nay chưa nhận. Nhận hết là chấm tắt, hôm sau chấm quay lại.',
           '<b>Shipper</b>: bạn vừa mở khóa Shipper mới. Mở Bộ sưu tập Shipper để tắt chấm; Shipper mới được đánh dấu trong lưới.',
@@ -4241,7 +4280,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           'Khi đã cài đặt ứng dụng, một số thiết bị còn hiện số trên biểu tượng ứng dụng (tùy hệ điều hành và trình duyệt).'
         ]) },
         { id: 'custom', h: 'Mục lục và Cài đặt', b: dUl([
-          'Bấm biểu tượng 3 gạch ở góc trên bên trái để mở <b>Mục lục</b>.',
+          'Bấm biểu tượng 3 gạch ở góc trên bên trái để mở <b>Mục lục</b>. Trong đó có <b>Trang chủ</b> và <b>Đơn hàng</b> (kèm chấm đỏ khi có đơn cần xem).',
           '<b>Cài đặt</b>: chọn giao diện Sáng, Tối hoặc Hệ thống.',
           '<b>Đổi phông chữ</b>: chọn kiểu chữ và đổi cỡ chữ (nhỏ hơn, Mặc định, lớn hơn).',
           '<b>Âm lượng</b>: từ 0 đến 100 cho hiệu ứng âm thanh. 0 là tắt tiếng.',
@@ -4410,7 +4449,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     } catch (e) { html = viewCrash(e); }
     appEl.innerHTML = html;
     ui.still = false;
-    document.body.classList.toggle('has-dock', !!$('#odock'));
+    document.body.classList.toggle('has-dock', !!$('#dock'));
+    watchDock();
     syncBadges(false);
     if (r.name === 'home') { renderVisit(); bnInit(); cbInit(); }
     if (r.name === 'orders') ui.ordSig = ordersSig();
