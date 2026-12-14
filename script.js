@@ -344,7 +344,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
 
   var PAYMENTS = [
     { id: 'cod',       name: 'Thanh toán khi nhận hàng', sub: 'Trả tiền mặt cho shipper',      c: '#00a85a', ic: 'cash' },
-    { id: 'visa',      name: 'Thẻ Visa / Mastercard',    sub: 'Mô phỏng — không dùng số thẻ thật', c: '#1a1f71', ic: 'card' },
+    { id: 'visa',      name: 'Thẻ Visa / Mastercard',    sub: '', c: '#1a1f71', ic: 'card' },
     /* Đã bỏ khỏi màn Thanh toán (hide). Giữ lại chỉ để đơn hàng cũ vẫn hiện đúng tên phương thức. */
     { id: 'momo',      name: 'Ví MoMo',                  hide: true },
     { id: 'zalopay',   name: 'ZaloPay',                  hide: true },
@@ -940,6 +940,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<img src="' + esc(imgSrc(d)) + '" data-art="' + esc(dishArt(d)) + '" alt="' + esc(alt || d.name) +
       '" loading="lazy" decoding="async" draggable="false">';
   }
+  // Ảnh món ăn: nhấn giữ / chuột phải / kéo thả không mở được menu "Tải ảnh xuống", "Lưu ảnh", "Chia sẻ ảnh".
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('img, .thumb, .pic, .qa-pic')) e.preventDefault();
+  }, true);
+  document.addEventListener('dragstart', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'IMG') e.preventDefault();
+  }, true);
   // Ảnh lỗi (mất mạng / link hỏng) → tự đổi sang ảnh minh họa, không bao giờ hiện ô trống.
   document.addEventListener('error', function (e) {
     var t = e.target;
@@ -1323,7 +1332,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     trophy: '<path d="M8 21h8M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/>',
     coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><path d="M12 9.6v4.8"/>',
     pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
-    play: '<path d="m7.5 5 11 7-11 7z"/>'
+    play: '<path d="m7.5 5 11 7-11 7z"/>',
+    edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/>'
   };
   /* icon có sẵn width/height: nếu CSS chưa kịp tải hoặc bị lưu cũ thì icon vẫn nhỏ gọn, không phình to */
   function icSz(name, cls, sw, px) {
@@ -2151,7 +2161,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         '<p class="vc-msg" id="vc-msg" role="alert"></p>' +
         '<div class="vc-act"><button type="button" class="vc-chg vc-ghost" data-act="card-cancel">Hủy</button><button type="button" class="vc-chg" data-act="card-save">Lưu</button></div>';
     }
-    return '<div class="vc-top">' + chip + '<button type="button" class="vc-chg" id="vc-btn" data-act="card-edit" aria-label="Thay đổi số thẻ">Thay đổi</button></div>' +
+    return '<div class="vc-top">' + chip + '<button type="button" class="vc-chg vc-edit" id="vc-btn" data-act="card-edit" aria-label="Thay đổi số thẻ">' + ic('edit') + '</button></div>' +
       '<p class="vc-num" id="vc-num">' + cardMaskHtml(ui.cardNo) + '</p>';
   }
   function cardBox() {
@@ -2194,13 +2204,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var pays = PAYMENTS.filter(function (p) { return !p.hide; }).map(function (p) {
       var on = S.pay === p.id;
       return '<button type="button" class="opt round' + (on ? ' active' : '') + '" role="radio" aria-checked="' + on + '" data-act="pay" data-v="' + p.id + '">' +
-        '<span class="tick">' + ic('check') + '</span>' + payBadge(p) + '<span class="tx"><span>' + esc(p.name) + '</span><small>' + esc(p.sub) + '</small></span></button>';
+        '<span class="tick">' + ic('check') + '</span>' + payBadge(p) + '<span class="tx"><span>' + esc(p.name) + '</span>' + (p.sub ? '<small>' + esc(p.sub) + '</small>' : '') + '</span></button>';
     }).join('');
     return '<section class="page">' + pghead('Thanh toán', '', true) + '<div class="co"><div class="stack">' +
       '<div class="box"><h2>' + ic('pin') + 'Địa chỉ giao hàng:</h2><div class="addr"><span class="pin">' + ic('home') + '</span><span>Nhà mình<small>Giao tận nơi · Miễn phí giao hàng</small></span></div></div>' +
       '<div class="box"><h2>' + ic('bag') + 'Món đã chọn</h2>' + items.map(liRow).join('') + '</div>' +
-      '<div class="box"><h2>' + ic('card') + 'Phương thức thanh toán</h2><div class="pay-list" role="radiogroup" aria-label="Phương thức thanh toán">' + pays + '</div>' + cardBox() +
-      '<p class="note" style="margin-top:.8rem">' + ic('info') + '<span>Đây là website giả lập: không có giao dịch thật, vui lòng không nhập số thẻ thật.</span></p></div></div>' +
+      '<div class="box"><h2>' + ic('card') + 'Phương thức thanh toán</h2><div class="pay-list" role="radiogroup" aria-label="Phương thức thanh toán">' + pays + '</div>' + cardBox() + '</div></div>' +
       '<aside class="box sum-box"><h2>' + ic('receipt') + 'Tóm tắt</h2>' +
       '<div class="total-line"><span>Tạm tính (' + qtyOf(items) + ' món)</span><span>' + money(total) + '</span></div>' +
       '<div class="total-line" style="margin-top:.3rem"><span>Phí giao hàng <small class="fs-tag">Free Ship toàn quốc</small></span><span style="color:var(--ok)">Miễn phí</span></div>' +
@@ -3631,7 +3640,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         { id: 'pay', h: 'Giỏ hàng và Thanh toán', b: dUl([
           '<b>Giỏ hàng</b>: bấm + hoặc − để đổi số lượng. Khi món chỉ còn 1, bấm − thì món tự động bị xóa khỏi giỏ. Bấm Mua hàng để thanh toán toàn bộ món trong giỏ.',
           '<b>Free Ship</b>: phí giao hàng luôn miễn phí cho mọi đơn, không cần làm gì thêm.',
-          '<b>Cách thanh toán</b>: Thanh toán khi nhận hàng, hoặc Thẻ Visa / Mastercard. Với thẻ, số thẻ luôn bị che; bấm <b>Thay đổi</b> để xem đầy đủ và nhập số mới (số tự chia nhóm 4 chữ số), rồi bấm <b>Lưu</b> hoặc <b>Hủy</b>.',
+          '<b>Cách thanh toán</b>: Thanh toán khi nhận hàng, hoặc Thẻ Visa / Mastercard. Với thẻ, số thẻ luôn bị che; bấm biểu tượng <b>cây bút</b> trên thẻ để xem đầy đủ và nhập số mới (số tự chia nhóm 4 chữ số), rồi bấm <b>Lưu</b> hoặc <b>Hủy</b>.',
           '<b>Lưu đơn nháp</b>: chưa muốn đặt ngay thì bấm Lưu đơn nháp, đơn nằm trong tab Đơn nháp.'
         ]) + dNote('Thanh toán chỉ là mô phỏng. Vui lòng không nhập số thẻ thật.') },
         { id: 'track', h: 'Theo dõi đơn hàng', b: dUl([
@@ -3705,7 +3714,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           'Trang không bán, không cho thuê và không chia sẻ dữ liệu của bạn cho mục đích quảng cáo.'
         ]) },
         { id: 'card', h: 'Thẻ và thanh toán', b:
-          dP('Thanh toán chỉ là mô phỏng. Thẻ Visa / Mastercard hiển thị một số mẫu đã che bớt. Nếu bạn bấm Thay đổi và gõ số khác, số đó chỉ nằm trong bộ nhớ tạm của trang đang mở: không lưu vào bộ nhớ trình duyệt, không đưa vào đơn hàng và không gửi đi đâu. Tải lại trang là quay về số mẫu.') +
+          dP('Thanh toán chỉ là mô phỏng. Thẻ Visa / Mastercard hiển thị một số mẫu đã che bớt. Nếu bạn bấm biểu tượng cây bút trên thẻ và gõ số khác, số đó chỉ nằm trong bộ nhớ tạm của trang đang mở: không lưu vào bộ nhớ trình duyệt, không đưa vào đơn hàng và không gửi đi đâu. Tải lại trang là quay về số mẫu.') +
           dNote('Dù vậy, vui lòng không nhập số thẻ thật.') },
         { id: 'rights', h: 'Kiểm soát và xóa dữ liệu', b: dUl([
           'Xóa dữ liệu trang trong cài đặt trình duyệt sẽ xóa toàn bộ dữ liệu nêu trên. Nếu đã cài đặt ứng dụng, hãy gỡ ứng dụng và xóa dữ liệu của nó.',

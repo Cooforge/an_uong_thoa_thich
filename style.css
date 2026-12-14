@@ -179,6 +179,9 @@ body {
 body.lock { overflow: hidden; }
 
 img, svg { max-width: 100%; }
+img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+img[data-art] { pointer-events: none; }
+.thumb, .pic, .qa-pic { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 h1, h2, h3, p { margin: 0; }
@@ -1401,6 +1404,8 @@ body.has-otp .app { padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
 .vc-act { display: flex; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; }
 .vc-chg { flex: none; min-height: max(44px, 2.6rem); padding: .35rem 1.1rem; border: 2px solid #fff; border-radius: 999px; background: #fff; color: #0a0a0a; font: inherit; font-weight: 800; cursor: pointer; transition: background-color .2s, transform .15s; }
 .vc-chg:hover { background: #e6e6ea; }
+.vc-edit { display: inline-grid; place-items: center; width: max(44px, 2.6rem); padding: 0; }
+.vc-edit svg { width: 1.25rem; height: 1.25rem; }
 .vc-chg:active { transform: scale(.96); }
 .vc-chg:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .vc-ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .45); }
