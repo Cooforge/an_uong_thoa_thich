@@ -654,58 +654,53 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     for (var i = 0; i < LV_TITLES.length; i++) if (lv >= LV_TITLES[i][0]) t = LV_TITLES[i][1];
     return t;
   }
-  function lvReward(lv) { return 20 + 5 * lv; }   // xu nhận khi đạt cấp lv
 
-  /* Mốc thưởng chuỗi: [số ngày, XP, xu] */
+  /* Mốc thưởng chuỗi đăng nhập: [số ngày, XP] */
   var MILES = {
-    login: [[3, 30, 15], [7, 70, 35], [14, 120, 60], [30, 300, 150], [60, 500, 250], [100, 800, 400], [200, 1500, 700], [365, 3000, 1500]],
-    order: [[2, 20, 10], [3, 40, 20], [5, 80, 40], [7, 120, 60], [14, 250, 120], [30, 600, 300], [60, 1000, 500], [100, 2000, 1000]]
+    login: [[3, 30], [7, 70], [14, 120], [30, 300], [60, 500], [100, 800], [200, 1500], [365, 3000]]
   };
-  var STREAK_NAME = { login: 'Chuỗi đăng nhập', order: 'Chuỗi đặt đơn' };
-  var DAILY_LOGIN = { xp: 10, coins: 5 };
+  var STREAK_NAME = { login: 'Chuỗi đăng nhập' };
+  var DAILY_LOGIN = { xp: 10 };
 
   var TASKS = [
-    { id: 'view',    t: 'Xem chi tiết 3 món ăn',        goal: 3, xp: 20, coins: 5,  ev: 'view', uniq: true },
-    { id: 'cart',    t: 'Thêm 2 món vào giỏ hàng',      goal: 2, xp: 20, coins: 5,  ev: 'cart' },
-    { id: 'place',   t: 'Đặt 1 đơn hàng',               goal: 1, xp: 30, coins: 8,  ev: 'place' },
-    { id: 'deliver', t: 'Nhận 1 đơn hàng giao thành công', goal: 1, xp: 40, coins: 10, ev: 'deliver' },
-    { id: 'style',   t: 'Đổi giao diện hoặc phông chữ 1 lần', goal: 1, xp: 15, coins: 4, ev: 'style' },
-    { id: 'search',  t: 'Tìm kiếm 1 món ăn',            goal: 1, xp: 15, coins: 4,  ev: 'search' },
-    { id: 'share',   t: 'Chia sẻ website cho bạn bè',   goal: 1, xp: 25, coins: 6,  ev: 'share' }
+    { id: 'view',    t: 'Xem 3 món ăn',                 goal: 3, xp: 20, ev: 'view', uniq: true },
+    { id: 'cart',    t: 'Thêm 2 món vào giỏ hàng',      goal: 2, xp: 20, ev: 'cart' },
+    { id: 'place',   t: 'Đặt 1 đơn hàng',               goal: 1, xp: 30, ev: 'place' },
+    { id: 'deliver', t: 'Nhận 1 đơn hàng giao thành công', goal: 1, xp: 40, ev: 'deliver' },
+    { id: 'style',   t: 'Đổi giao diện hoặc phông chữ 1 lần', goal: 1, xp: 15, ev: 'style' },
+    { id: 'search',  t: 'Tìm kiếm 1 món ăn',            goal: 1, xp: 15, ev: 'search' },
+    { id: 'share',   t: 'Chia sẻ website cho bạn bè',   goal: 1, xp: 25, ev: 'share' }
   ];
   var TASK_BY = {};
   TASKS.forEach(function (t) { TASK_BY[t.id] = t; });
 
   var ACHS = [];
-  function addAch(id, icon, name, desc, goal, xp, coins, val) {
-    ACHS.push({ id: id, ic: icon, name: name, desc: desc, goal: goal, xp: xp, coins: coins, val: val });
+  function addAch(id, icon, name, desc, goal, xp, val) {
+    ACHS.push({ id: id, ic: icon, name: name, desc: desc, goal: goal, xp: xp, val: val });
   }
   var ACH_BY = {};
   (function buildAchs() {
     var ordN = [1, 5, 20, 50];
     ordN.forEach(function (n, i) {
       addAch('ord' + n, ['🧾', '🛍️', '🏅', '👑'][i], ['Đơn đầu tiên', 'Khách quen', 'Thực khách VIP', 'Ông hoàng đặt món'][i],
-        'Hoàn thành ' + n + ' đơn hàng', n, [50, 100, 300, 800][i], [20, 40, 120, 300][i], function () { return S.game.stats.orders; });
+        'Hoàn thành ' + n + ' đơn hàng', n, [50, 100, 300, 800][i], function () { return S.game.stats.orders; });
     });
     var ownN = [5, 25, 50, 100, SH_TOTAL];
     ownN.forEach(function (n, i) {
       addAch('own' + n, ['🧩', '🎒', '📚', '💎', '🏆'][i], ['Nhà sưu tầm nhí', 'Nhà sưu tầm', 'Nhà sưu tầm giỏi', 'Bậc thầy sưu tầm', 'Hoàn thành bộ sưu tập'][i],
-        'Sở hữu ' + (i === 4 ? 'đủ ' + n : n) + ' Shipper', n, [60, 200, 400, 800, 3000][i], [25, 80, 150, 300, 1000][i], function () { return ownedCount(); });
+        'Sở hữu ' + (i === 4 ? 'đủ ' + n : n) + ' Shipper', n, [60, 200, 400, 800, 3000][i], function () { return ownedCount(); });
     });
     SH_GROUPS.forEach(function (g, gi) {
-      addAch('grp' + gi, SH_ICONS[gi], 'Trọn bộ ' + g, 'Sở hữu cả ' + SH_GTOTAL[gi] + ' Shipper nhóm ' + g, SH_GTOTAL[gi], 120, 40, function () { return groupOwned(gi); });
+      addAch('grp' + gi, SH_ICONS[gi], 'Trọn bộ ' + g, 'Sở hữu cả ' + SH_GTOTAL[gi] + ' Shipper nhóm ' + g, SH_GTOTAL[gi], 120, function () { return groupOwned(gi); });
     });
     [3, 7, 30].forEach(function (n, i) {
-      addAch('log' + n, '🔥', 'Điểm danh ' + n + ' ngày', 'Chuỗi đăng nhập đạt ' + n + ' ngày liên tiếp', n, [50, 120, 500][i], [20, 50, 200][i], function () { return streakInfo('login').best; });
-    });
-    [3, 7].forEach(function (n, i) {
-      addAch('ost' + n, '🚚', 'Đặt đơn ' + n + ' ngày liền', 'Chuỗi đặt đơn đạt ' + n + ' ngày liên tiếp', n, [80, 250][i], [30, 100][i], function () { return streakInfo('order').best; });
+      addAch('log' + n, '🔥', 'Điểm danh ' + n + ' ngày', 'Chuỗi đăng nhập đạt ' + n + ' ngày liên tiếp', n, [50, 120, 500][i], function () { return streakInfo('login').best; });
     });
     [5, 10, 20, 30].forEach(function (n, i) {
-      addAch('lv' + n, '⭐', 'Đạt cấp ' + n, 'Lên đến cấp ' + n, n, [0, 0, 0, 0][i], [30, 60, 120, 250][i], function () { return lvInfo(S.game.xp).lv; });
+      addAch('lv' + n, '⭐', 'Đạt cấp ' + n, 'Lên đến cấp ' + n, n, 0, function () { return lvInfo(S.game.xp).lv; });
     });
     [10, 30].forEach(function (n, i) {
-      addAch('tsk' + n, '✅', 'Chăm chỉ ' + n, 'Nhận thưởng ' + n + ' nhiệm vụ', n, [100, 300][i], [40, 120][i], function () { return S.game.tasksDone; });
+      addAch('tsk' + n, '✅', 'Chăm chỉ ' + n, 'Nhận thưởng ' + n + ' nhiệm vụ', n, [100, 300][i], function () { return S.game.tasksDone; });
     });
     ACHS.forEach(function (a) { ACH_BY[a.id] = a; });
   })();
@@ -713,7 +708,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function defaultStreak() { return { days: {}, best: 0, claimed: {} }; }
   function defaultGame() {
     return {
-      xp: 0, coins: 0,
+      xp: 0,
       levelLog: [],          // [{lv, t, xp}] lịch sử lên cấp (mới nhất trước)
       shipper: '',           // khóa Shipper hiện tại ('' = Shipper tập sự)
       owned: {},             // {khóa: {t: ngày mở khóa, o: mã đơn mở khóa}}
@@ -721,7 +716,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       done: {},              // {mã đơn: thời điểm giao xong} — đơn đã nhận thưởng
       stats: { orders: 0 },
       tasksDone: 0,
-      login: defaultStreak(), order: defaultStreak(),
+      login: defaultStreak(),
       tasks: { date: '', list: [] },
       ach: {}                // {id: thời điểm đạt}
     };
@@ -743,7 +738,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var g = defaultGame();
     if (!isObj(r)) return g;
     g.xp = Math.max(0, Math.floor(numOr(r.xp, 0)));
-    g.coins = Math.max(0, Math.floor(numOr(r.coins, 0)));
     if (isObj(r.owned)) {
       Object.keys(r.owned).forEach(function (k) {
         var kk = shKey(k), v = r.owned[k];
@@ -764,7 +758,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (isObj(r.done)) Object.keys(r.done).slice(0, 1500).forEach(function (id) { if (typeof r.done[id] === 'number') g.done[id] = r.done[id]; });
     if (isObj(r.stats)) g.stats.orders = Math.max(0, Math.floor(numOr(r.stats.orders, 0)));
     g.tasksDone = Math.max(0, Math.floor(numOr(r.tasksDone, 0)));
-    g.login = normStreak(r.login); g.order = normStreak(r.order);
+    g.login = normStreak(r.login);
     if (Array.isArray(r.levelLog)) {
       g.levelLog = r.levelLog.filter(function (l) { return isObj(l) && typeof l.lv === 'number' && typeof l.t === 'number'; })
         .map(function (l) { return { lv: Math.floor(l.lv), t: l.t, xp: Math.max(0, Math.floor(numOr(l.xp, 0))) }; }).slice(0, 120);
@@ -804,7 +798,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       recent: [],        // [{id, t}]
       orders: [],        // đơn đã đặt
       drafts: [],        // đơn nháp
-      checkout: null,    // phiên thanh toán đang mở {items:[], from:'cart'|'buy'|'draft', draftId}
+      checkout: null,    // phiên thanh toán đang mở {items:[], from:'cart'|'draft', draftId}
       pay: 'cod',
       sort: '',          // '' | 'desc' | 'asc'
       vid: '',           // mã ngẫu nhiên của trình duyệt (đếm lượt truy cập)
@@ -812,7 +806,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       pillOff: {},       // {mã đơn: 1} — đơn đã bấm ✕ trên thanh theo dõi nổi
       fav: {},           // món yêu thích {mã món: 1}
       seen: { o: {}, t: '', sh: {} },   // đã xem: đơn đã giao {mã: 1} · ngày đã xem Hồ sơ · Shipper đã xem (để tắt chấm đỏ)
-      game: defaultGame()   // XP · xu · Shipper · chuỗi ngày · nhiệm vụ · thành tích
+      game: defaultGame()   // XP · Shipper · chuỗi đăng nhập · nhiệm vụ · thành tích
     };
   }
 
@@ -1411,6 +1405,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     S.recent.unshift({ id: id, t: Date.now() });
     if (S.recent.length > 30) S.recent.length = 30;
     save();
+    var rs = $('.recent-sec'); if (rs) rs.innerHTML = recentSecInner();
     taskEvent('view', id);
   }
 
@@ -1709,7 +1704,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   /* ==========================================================================
      11. TRẠNG THÁI GIAO DIỆN (không cần lưu) + CÁC KHỐI HTML DÙNG CHUNG
      ========================================================================== */
-  var ui = { open: {}, q: '', cat: 'all', tab: 'run', detail: null, nav: 'init', qrOpen: false, still: false, cardEdit: false, cardDraft: '', cardNo: CARD_DEF };
+  var ui = { open: {}, q: '', cat: 'all', tab: 'run', nav: 'init', qrOpen: false, still: false, cardEdit: false, cardDraft: '', cardNo: CARD_DEF };
   var appEl = $('#app');
 
   function cartBtn() {
@@ -1737,15 +1732,14 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<div class="dish-meta' + (cls ? ' ' + cls : '') + '"><span class="rate">' + ic('star') + '<span class="rv">' + rate1(d.rating) + '</span><span class="sold">(' + kText(d.sold) + ')</span></span>' +
       '<span class="fship">' + ic('truck') + '<span>Free ship</span></span></div>';
   }
-  /* Nút trái tim (không khung): 🤍 khi chưa bấm, ❤️ khi đã bấm = đã lưu vào mục "Đã lưu".
-     cls 'big' = dạng có chữ ở trang chi tiết ("Yêu thích" → "Đã lưu") */
+  /* Nút trái tim (không khung): 🤍 khi chưa bấm, ❤️ khi đã bấm = đã lưu vào mục "Đã lưu". */
   var HEART_OFF = '\uD83E\uDD0D', HEART_ON = '\u2764\uFE0F';
   function savedCount() { return Object.keys(S.fav).filter(function (k) { return DISH_BY_ID[k]; }).length; }
-  function favBtn(id, cls) {
-    var on = !!S.fav[id], d = DISH_BY_ID[id], big = cls === 'big';
-    return '<button type="button" class="fav' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" data-act="fav" data-id="' + esc(id) + '" aria-pressed="' + on + '"' +
-      (big ? '' : ' aria-label="Yêu thích: ' + esc(d.name) + '"') + ' title="' + (on ? 'Đã lưu' : 'Yêu thích') + '">' +
-      '<span class="hrt" aria-hidden="true">' + (on ? HEART_ON : HEART_OFF) + '</span>' + (big ? '<span class="fl">' + (on ? 'Đã lưu' : 'Yêu thích') + '</span>' : '') + '</button>';
+  function favBtn(id) {
+    var on = !!S.fav[id], d = DISH_BY_ID[id];
+    return '<button type="button" class="fav' + (on ? ' on' : '') + '" data-act="fav" data-id="' + esc(id) + '" aria-pressed="' + on + '"' +
+      ' aria-label="Yêu thích: ' + esc(d.name) + '" title="' + (on ? 'Đã lưu' : 'Yêu thích') + '">' +
+      '<span class="hrt" aria-hidden="true">' + (on ? HEART_ON : HEART_OFF) + '</span></button>';
   }
 
   function tbtn(id, icon, label) {
@@ -1824,9 +1818,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
   function dishCard(d, i) {
     return '<article class="dish">' +
-      '<button type="button" class="thumb" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + '</button>' + favBtn(d.id) +
+      '<div class="thumb">' + imgTag(d) + '</div>' + favBtn(d.id) +
       '<div class="dish-body">' +
-      '<button type="button" class="dish-name" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' + metaHtml(d) +
+      '<h3 class="dish-name" data-id="' + esc(d.id) + '">' + esc(d.name) + '</h3>' + metaHtml(d) +
       '<span class="price">' + money(d.price) + '</span>' +
       '<div class="add-wrap">' + addBtnHtml(d) + '</div></div></article>';
   }
@@ -1876,7 +1870,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
   function recentCard(r, withRate) {
     var d = DISH_BY_ID[r.id];
-    return '<button type="button" class="rc" data-act="open" data-id="' + esc(d.id) + '"><span class="pic">' + imgTag(d) + '</span>' +
+    return '<button type="button" class="rc" data-act="quick-add" data-id="' + esc(d.id) + '" aria-haspopup="dialog"><span class="pic">' + imgTag(d) + '</span>' +
       '<span class="txt"><span class="nm">' + esc(d.name) + '</span>' + (withRate ? rateHtml(d.rating) : '') +
       '<span class="tm">' + ic('clock') + 'Đã xem ' + esc(whenText(r.t)) + '</span></span></button>';
   }
@@ -1968,9 +1962,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var live = $('#cat-live');
     if (live) live.textContent = (c === 'all' ? 'All' : c === 'saved' ? 'Đã lưu' : CATS[c].title) + ': ' + (c === 'all' ? DISHES.length : c === 'saved' ? savedCount() : catCount(c)) + ' món';
   }
+  function recentSecInner() {
+    var rec = S.recent.filter(function (r) { return DISH_BY_ID[r.id]; }).slice(0, 4);
+    return '<div class="sec-head"><h2 class="sec-title">Xem gần đây</h2>' +
+      '<button type="button" class="link-more" data-act="go" data-go="#/recent"><span>Xem thêm</span>' + ic('chevR') + '</button></div>' +
+      (rec.length ? '<div class="recent-list">' + rec.map(function (r) { return recentCard(r, false); }).join('') + '</div>'
+        : emptyBlock('👀', 'Bạn chưa xem món nào. Hãy bấm ADD + ở một món nhé!'));
+  }
   function viewHome() {
     var list = homeList();
-    var rec = S.recent.slice(0, 4);
     return '<section class="page' + (ui.still ? ' still' : '') + '" id="home">' +
       '<div class="topbar">' + menuBtn() + '<label class="search">' + ic('search') +
       '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
@@ -1991,10 +1991,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<p class="sr-only" id="cat-live" role="status" aria-live="polite"></p>' +
       '<div class="sec-head" id="list-head"' + (ui.q.trim() ? '' : ' hidden') + '><h2 class="sec-title" id="list-title">' + listTitle(list.length) + '</h2></div>' +
       '<div class="groups" id="dish-grid">' + homeGrid(list) + '</div></section>' +
-      '<section class="sec recent-sec"><div class="sec-head"><h2 class="sec-title">Xem gần đây</h2>' +
-      '<button type="button" class="link-more" data-act="go" data-go="#/recent"><span>Xem thêm</span>' + ic('chevR') + '</button></div>' +
-      (rec.length ? '<div class="recent-list">' + rec.map(function (r) { return recentCard(r, false); }).join('') + '</div>'
-        : emptyBlock('👀', 'Bạn chưa xem món nào. Hãy bấm vào một món ở thực đơn nhé!')) + '</section>' +
+      '<section class="sec recent-sec">' + recentSecInner() + '</section>' +
       '<div class="dock" id="dock">' + (cartQty() ? cartDock() : ordersDock()) + '</div></section>';
   }
   /* Thanh đỏ DUY NHẤT dính đáy Trang chủ: giỏ trống → "N đơn đã đặt · Xem đơn hàng"; giỏ có món → "N món trong giỏ · tổng tiền · Xem giỏ hàng" */
@@ -2070,12 +2067,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
 
   function viewRecent() {
     var items = S.recent.filter(function (r) { return DISH_BY_ID[r.id]; });
-    return '<section class="page">' + pghead('Xem gần đây', items.length + ' món đã xem') +
+    return '<section class="page">' + pghead('Xem gần đây', items.length + ' món') +
       (items.length ? '<div class="recent-list">' + items.map(function (r) { return recentCard(r, true); }).join('') + '</div>'
-        : emptyBlock('👀', 'Bạn chưa xem món nào.', '<button type="button" class="btn btn-pink" data-act="go" data-go="#/">' + ic('home') + 'Khám phá món ăn</button>')) + '</section>';
+        : emptyBlock('👀', 'Bạn chưa xem món nào. Bấm ADD + ở một món để lưu vào đây.', '<button type="button" class="btn btn-pink" data-act="go" data-go="#/">' + ic('home') + 'Khám phá món ăn</button>')) + '</section>';
   }
 
-  /* ---- Chi tiết món ---- */
+  /* ---- Nhóm lựa chọn (dùng ở khung ADD +) ---- */
   function optBtn(kind, name, price, on, act) {
     return '<button type="button" class="opt' + (on ? ' active' : '') + '" role="checkbox" aria-checked="' + on + '" data-act="' + (act || 'opt') + '" data-kind="' + kind + '" data-name="' + esc(name) + '">' +
       '<span class="tick">' + ic('check') + '</span><span>' + (name ? esc(name) : 'Không có') + ' <span class="sub">– ' + money(price) + '</span></span></button>';
@@ -2109,47 +2106,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var arr = kind === 'spice' ? sel.spices : sel.sides;
     return name ? arr.indexOf(name) >= 0 : arr.length === 0;
   }
-  function detailUnit() {
-    var det = ui.detail, d = DISH_BY_ID[det.id];
-    return d.price + optPrice(d.spices, det.spices) + optPrice(d.sides, det.sides) + optPrice(d.sizes, det.size ? [det.size] : []);
-  }
-  function viewDish(id) {
-    var d = DISH_BY_ID[id];
-    if (ui.nav !== 'back' || !ui.detail || ui.detail.id !== id) ui.detail = { id: id, spices: [], sides: [], size: defSize(d), qty: 1 };
-    touchRecent(id);
-    var det = ui.detail;
-    return '<section class="page">' + pghead('Chi tiết món', '') +
-      '<div class="detail"><div class="gallery"><div class="stage">' +
-      '<img id="stage-img" src="' + esc(imgSrc(d)) + '" data-art="' + esc(dishArt(d)) + '" alt="' + esc(d.name) + '" decoding="async" draggable="false">' +
-      favBtn(d.id, 'big') + '</div></div>' +
-      '<div class="info"><h1>' + esc(d.name) + '</h1>' +
-      metaHtml(d, 'big') +
-      '<div class="big-price">' + money(d.price) + '</div>' +
-      optGroup('🌶️ Gia vị:', 'spice', d.spices, det.spices) + optGroup('🥬 Ăn kèm:', 'side', d.sides, det.sides) + sizeGroup('📏 Kích thước:', d.sizes, det.size) +
-      '<div class="qty-row"><span class="lbl">Số lượng</span><div class="qty"><button type="button" data-act="qty" data-v="-1" aria-label="Giảm số lượng"' + (det.qty <= 1 ? ' disabled' : '') + '>' + ic('minus') + '</button>' +
-      '<output id="d-qty" aria-live="polite">' + det.qty + '</output><button type="button" data-act="qty" data-v="1" aria-label="Tăng số lượng">' + ic('plus') + '</button></div></div>' +
-      '<div class="buybar"><div class="total-line"><span>Tạm tính</span><span class="v" id="d-total">' + money(detailUnit() * det.qty) + '</span></div>' +
-      '<div class="actions"><button type="button" class="btn btn-big btn-pink" data-act="add">' + ic('plus') + '<span>Thêm vào Giỏ hàng</span></button>' +
-      '<button type="button" class="btn btn-big btn-yellow" data-act="buy"><span>Mua ngay</span></button></div></div></div></div></section>';
-  }
-  function updateDetail() {
-    var det = ui.detail; if (!det) return;
-    var d = DISH_BY_ID[det.id];
-    $$('.opt[data-act="opt"]').forEach(function (b) {
-      var on = optOn(det, b);
-      b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on));
-    });
-    var q = $('#d-qty'); if (q) q.textContent = det.qty;
-    var minus = $('[data-act="qty"][data-v="-1"]'); if (minus) minus.disabled = det.qty <= 1;
-    var t = $('#d-total'); if (t) { t.textContent = money(detailUnit() * det.qty); t.classList.remove('bump'); }
-  }
-
   /* ---- Giỏ hàng ---- */
   function cartLine(l, i) {
     var d = DISH_BY_ID[l.id], ot = optText(l);
     return '<li class="ci" style="--i:' + Math.min(i, 12) + '">' +
-      '<button type="button" class="pic" data-act="open" data-id="' + esc(d.id) + '" aria-label="Xem ' + esc(d.name) + '">' + imgTag(d) + '</button>' +
-      '<div class="meta"><button type="button" class="nm" data-act="open" data-id="' + esc(d.id) + '">' + esc(d.name) + '</button>' +
+      '<div class="pic">' + imgTag(d) + '</div>' +
+      '<div class="meta"><span class="nm">' + esc(d.name) + '</span>' +
       (ot ? '<span class="opts">' + esc(ot) + '</span>' : '') + '<span class="unit">' + money(unitPrice(l)) + '</span></div>' +
       '<div class="ci-side"><div class="qty sm"><button type="button" data-act="c-qty" data-key="' + esc(l.key) + '" data-v="-1" aria-label="' + (l.qty <= 1 ? 'Xóa món khỏi giỏ hàng' : 'Giảm') + '">' + ic('minus') + '</button>' +
       '<output>' + l.qty + '</output><button type="button" data-act="c-qty" data-key="' + esc(l.key) + '" data-v="1" aria-label="Tăng">' + ic('plus') + '</button></div>' +
@@ -2740,7 +2702,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
      ========================================================================== */
   var G = { evt: null, mq: [], day: '' };
   function evt() {
-    return G.evt || (G.evt = { orders: [], xp: 0, coins: 0, levels: [], ach: [], streaks: [], ups: [], login: false, full: false });
+    return G.evt || (G.evt = { orders: [], xp: 0, levels: [], ach: [], streaks: [], ups: [], login: false, full: false });
   }
   function ownedCount() { return Object.keys(S.game.owned).length; }
   function groupOwned(gi) { return SH_LIST.filter(function (s) { return s.g === gi && S.game.owned[s.k]; }).length; }
@@ -2787,21 +2749,19 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       var key = m[0] + '@' + info.start;
       if (st.claimed[key]) return;
       st.claimed[key] = 1;
-      addXp(m[1], m[2]);
-      evt().streaks.push({ kind: kind, days: m[0], xp: m[1], coins: m[2] });
+      addXp(m[1]);
+      evt().streaks.push({ kind: kind, days: m[0], xp: m[1] });
     });
   }
 
-  /* --- XP · xu · lên cấp --- */
-  function addXp(n, coins) {
+  /* --- XP · lên cấp --- */
+  function addXp(n) {
     var g = S.game, before = lvInfo(g.xp).lv, e = evt();
-    g.xp += n; g.coins += coins || 0; e.xp += n; e.coins += coins || 0;
+    g.xp += n; e.xp += n;
     var after = lvInfo(g.xp).lv;
     for (var l = before + 1; l <= after; l++) {
-      var rc = lvReward(l);
-      g.coins += rc; e.coins += rc;
       g.levelLog.unshift({ lv: l, t: Date.now(), xp: g.xp });
-      e.levels.push({ lv: l, title: titleOf(l), newTitle: titleOf(l) !== titleOf(l - 1), coins: rc });
+      e.levels.push({ lv: l, title: titleOf(l), newTitle: titleOf(l) !== titleOf(l - 1) });
     }
     if (g.levelLog.length > 120) g.levelLog.length = 120;
   }
@@ -2827,10 +2787,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       g.done[o.id] = ts;
       var un = unlockShipper(o.id, ts);
       g.stats.orders++;
-      var xp = 50 + Math.min(q, 10) * 5, co = 10 + Math.min(q, 10) * 2;
-      addXp(xp, co);
-      evt().orders.push({ id: o.id, xp: xp, coins: co, from: un ? un.from : g.shipper, to: un ? un.s.k : '' });
-      markDay('order', dkey(ts));
+      var xp = 50 + Math.min(q, 10) * 5;
+      addXp(xp);
+      evt().orders.push({ id: o.id, xp: xp, from: un ? un.from : g.shipper, to: un ? un.s.k : '' });
       if (dkey(ts) === dkey(now)) taskEvent('deliver');
     });
     return true;
@@ -2867,9 +2826,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     var g = S.game, it = g.tasks.list.filter(function (x) { return x.id === id; })[0], t = TASK_BY[id];
     if (!it || !t || it.c || it.p < t.goal) return;
     it.c = 1; g.tasksDone++;
-    toast('Nhận thưởng: +' + t.xp + ' XP, +' + t.coins + ' xu');
+    toast('Nhận thưởng: +' + t.xp + ' XP');
     sfx('coin');
-    addXp(t.xp, t.coins);
+    addXp(t.xp);
     afterGain();
   }
 
@@ -2881,7 +2840,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       ACHS.forEach(function (a) {
         if (g.ach[a.id] || a.val() < a.goal) return;
         g.ach[a.id] = Date.now();
-        addXp(a.xp, a.coins);
+        addXp(a.xp);
         evt().ach.push(a);
         again = true;
       });
@@ -2890,12 +2849,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
 
   function loginToday() {
     if (!markDay('login', dkey(Date.now()))) return false;
-    addXp(DAILY_LOGIN.xp, DAILY_LOGIN.coins);
+    addXp(DAILY_LOGIN.xp);
     evt().login = true;
     return true;
   }
   function afterGain() {
-    checkMilestones('login'); checkMilestones('order'); checkAch();
+    checkMilestones('login'); checkAch();
     saveNow();   // ghi ngay (không chờ) để 2 tab không cùng nhận thưởng một đơn
     flush();
     refreshGameUI();
@@ -2924,7 +2883,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     G.evt = null;
     if (e.login) {
       var up = e.ups.filter(function (u) { return u.kind === 'login'; })[0];
-      toast('Điểm danh hôm nay: +' + DAILY_LOGIN.xp + ' XP, +' + DAILY_LOGIN.coins + ' xu' + (up && up.cur >= 2 ? ' · 🔥 Chuỗi ' + up.cur + ' ngày' : ''));
+      toast('Điểm danh hôm nay: +' + DAILY_LOGIN.xp + ' XP' + (up && up.cur >= 2 ? ' · 🔥 Chuỗi ' + up.cur + ' ngày' : ''));
     }
     if (e.orders.length) queueModal(orderModalHtml(e), 'big');
     else if (e.streaks.length || e.ach.length) queueModal(rewardModalHtml(e), 'big');
@@ -2949,8 +2908,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
 
   function num(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function dateText(ts) { var d = new Date(ts); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + clock(ts); }
-  function rwHtml(xp, coins) {
-    return (xp > 0 ? '<span class="rw">+' + num(xp) + ' XP</span>' : '') + (coins > 0 ? '<span class="rw">+' + num(coins) + ' xu</span>' : '');
+  function rwHtml(xp) {
+    return xp > 0 ? '<span class="rw">+' + num(xp) + ' XP</span>' : '';
   }
   function xpBar(L) {
     var p = L.max ? 100 : Math.round(L.into / L.need * 100);
@@ -2988,7 +2947,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           : '');
       return '<li class="task' + (it.c ? ' got' : (ready ? ' ready' : '')) + '"><span class="tk-ic">' + (ready ? ic('check') : ic('clip')) + '</span>' +
         '<div class="tk-body"><b>' + esc(t.t) + '</b><span class="tk-bar"><i style="width:' + p + '%"></i></span>' +
-        '<span class="rws"><span class="tk-n">' + it.p + '/' + t.goal + '</span>' + rwHtml(t.xp, t.coins) + '</span></div>' + (act ? '<div class="tk-act">' + act + '</div>' : '') + '</li>';
+        '<span class="rws"><span class="tk-n">' + it.p + '/' + t.goal + '</span>' + rwHtml(t.xp) + '</span></div>' + (act ? '<div class="tk-act">' + act + '</div>' : '') + '</li>';
     }).join('');
   }
   function achRows() {
@@ -3001,31 +2960,26 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return { n: list.filter(function (x) { return x.got; }).length, html: shown.map(function (r) {
       return '<li class="ach' + (r.got ? ' got' : '') + '"><span class="ach-ic">' + r.a.ic + '</span><div class="ach-b"><b>' + esc(r.a.name) + '</b><small>' + esc(r.a.desc) + '</small>' +
         (r.got ? '<span class="rws"><span class="rw ok">' + ic('check') + 'Đã đạt · ' + esc(dateText(g.ach[r.a.id])) + '</span></span>'
-          : '<span class="tk-bar"><i style="width:' + Math.round(r.p * 100) + '%"></i></span><span class="rws"><span class="tk-n">' + num(r.v) + '/' + num(r.a.goal) + '</span>' + rwHtml(r.a.xp, r.a.coins) + '</span>') +
+          : '<span class="tk-bar"><i style="width:' + Math.round(r.p * 100) + '%"></i></span><span class="rws"><span class="tk-n">' + num(r.v) + '/' + num(r.a.goal) + '</span>' + rwHtml(r.a.xp) + '</span>') +
         '</div></li>';
     }).join('') };
   }
   function viewProfile() {
-    var g = S.game, L = lvInfo(g.xp), sh = curShipper(), nx = L.lv + 1, lg = streakInfo('login'), od = streakInfo('order');
-    var nextRw = L.max ? 'Bạn đã đạt cấp cao nhất. Tuyệt vời!'
-      : 'Cấp ' + nx + ': +' + num(lvReward(nx)) + ' xu' + (titleOf(nx) !== titleOf(L.lv) ? ' và danh hiệu “' + titleOf(nx) + '”' : '');
+    var g = S.game, L = lvInfo(g.xp), sh = curShipper(), lg = streakInfo('login');
     var ach = achRows(), log = g.levelLog, logShown = ui.lvAll ? log : log.slice(0, 5);
     return '<section class="page' + (ui.still ? ' still' : '') + '" id="profile">' + pghead('Hồ sơ của bạn', 'Cấp ' + L.lv + ' · ' + esc(titleOf(L.lv))) +
       '<div class="pf-hero"><div class="pf-av"><span class="pf-emo">' + sh.e + '</span></div><div class="pf-info">' +
       '<span class="pf-lv">Cấp ' + L.lv + '</span><h2 class="pf-title">' + esc(titleOf(L.lv)) + '</h2>' +
-      '<span class="pf-sh">Shipper hiện tại: <b>' + esc(sh.n) + '</b></span>' + xpBar(L) + '<span class="pf-xp">' + xpText(L) + '</span>' +
-      '<span class="pf-next">' + ic('star') + '<span><b>Phần thưởng kế tiếp</b> ' + esc(nextRw) + '</span></span></div></div>' +
+      '<span class="pf-sh">Shipper hiện tại: <b>' + esc(sh.n) + '</b></span>' + xpBar(L) + '<span class="pf-xp">' + xpText(L) + '</span></div></div>' +
       '<div class="pf-stats">' +
-      '<div class="pf-st"><span class="i">' + ic('coin') + '</span><b>' + num(g.coins) + '</b><small>Xu</small></div>' +
       '<div class="pf-st"><span class="i">⚡</span><b>' + num(g.xp) + '</b><small>Tổng XP</small></div>' +
       '<div class="pf-st"><span class="i">🧾</span><b>' + num(g.stats.orders) + '</b><small>Đơn đã giao</small></div>' +
       '<div class="pf-st"><span class="i">🧩</span><b>' + ownedCount() + '/' + SH_TOTAL + '</b><small>Shipper</small></div></div>' +
       '<div class="pf-links">' +
       '<button type="button" class="btn btn-pink" data-act="go" data-go="#/shippers">' + ic('trophy') + '<span>Bộ sưu tập Shipper</span>' + dotHtml('shipper', 'rd-i rd-w') + '</button>' +
-      '<button type="button" class="btn btn-yellow" data-act="go" data-go="#/streak/login"><span>🔥</span><span>Chuỗi đăng nhập: ' + lg.cur + ' ngày</span></button>' +
-      '<button type="button" class="btn btn-orange" data-act="go" data-go="#/streak/order"><span>🚚</span><span>Chuỗi đặt đơn: ' + od.cur + ' ngày</span>' + dotHtml('st-order', 'rd-i rd-w') + '</button></div>' +
+      '<button type="button" class="btn btn-yellow" data-act="go" data-go="#/streak/login"><span>🔥</span><span>Chuỗi đăng nhập: ' + lg.cur + ' ngày</span></button></div>' +
       '<section class="sec sm"><div class="sec-head"><h2 class="sec-title">Nhiệm vụ hôm nay' + dotHtml('tasks', 'rd-i rd-t') + '</h2></div><ul class="tasks">' + taskRows() + '</ul>' +
-      '<p class="hint">Nhiệm vụ đổi mới mỗi ngày. Hoàn thành rồi bấm “Nhận thưởng” để cộng XP và xu.</p></section>' +
+      '<p class="hint">Nhiệm vụ đổi mới mỗi ngày. Hoàn thành rồi bấm “Nhận thưởng” để cộng XP.</p></section>' +
       '<section class="sec sm"><div class="sec-head"><h2 class="sec-title">Thành tích <span class="count-pill">' + ach.n + '/' + ACHS.length + '</span></h2>' +
       '<button type="button" class="link-more" data-act="tog" data-k="achAll"><span>' + (ui.achAll ? 'Thu gọn' : 'Xem tất cả') + '</span>' + ic(ui.achAll ? 'chevD' : 'chevR') + '</button></div>' +
       '<ul class="ach-grid">' + ach.html + '</ul></section>' +
@@ -3156,31 +3110,20 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return MILES[kind].map(function (m) {
       var got = info.cur >= m[0], p = Math.min(100, Math.round(info.cur / m[0] * 100));
       return '<li class="ms' + (got ? ' got' : '') + (m === firstNext ? ' next' : '') + '"><span class="ms-d"><b>' + m[0] + '</b><small>ngày</small></span>' +
-        '<div class="ms-b"><b>Chuỗi ' + m[0] + ' ngày liên tiếp</b><span class="rws">' + (got ? '' : '<span class="tk-n">' + info.cur + '/' + m[0] + '</span>') + rwHtml(m[1], m[2]) + '</span>' +
+        '<div class="ms-b"><b>Chuỗi ' + m[0] + ' ngày liên tiếp</b><span class="rws">' + (got ? '' : '<span class="tk-n">' + info.cur + '/' + m[0] + '</span>') + rwHtml(m[1]) + '</span>' +
         (got ? '' : '<span class="tk-bar"><i style="width:' + p + '%"></i></span>') + '</div>' +
         (got ? '<span class="ms-s"><span class="chip ok">' + ic('check') + 'Đã nhận</span></span>' : '') + '</li>';
     }).join('');
   }
-  function viewStreak(kind) {
-    var info = streakInfo(kind), isL = kind === 'login', f = Math.min(1, info.cur / 30);
-    var tabs = ['login', 'order'].map(function (k) {
-      var on = k === kind;
-      return '<button type="button" class="tab' + (on ? ' active' : '') + '" role="tab" aria-selected="' + on + '" data-act="st-tab" data-v="' + k + '" data-n="0" style="--sel:' + (k === 'login' ? 'var(--yellow)' : 'var(--orange)') + '">' +
-        '<span>' + (k === 'login' ? '🔥' : '🚚') + ' ' + STREAK_NAME[k] + '</span>' + (k === 'order' ? dotHtml('st-order', 'rd-i rd-w') : '') + '</button>';
-    }).join('');
-    var note;
-    if (isL) note = 'Bạn đã điểm danh hôm nay. Mỗi ngày mở trang web là một ngày trong chuỗi. Hãy quay lại vào ngày mai để giữ chuỗi!';
-    else if (info.today) note = 'Hôm nay bạn đã có đơn giao thành công. Quay lại vào ngày mai để giữ chuỗi nhé!';
-    else if (info.cur) note = 'Chuỗi ' + info.cur + ' ngày đang chờ bạn! Hoàn thành thêm 1 đơn hôm nay để giữ chuỗi.';
-    else note = 'Một ngày được tính khi có ít nhất 1 đơn hàng giao thành công. Hoàn thành 1 đơn để bắt đầu chuỗi!';
+  function viewStreak() {
+    var kind = 'login', info = streakInfo(kind), f = Math.min(1, info.cur / 30);
+    var note = 'Bạn đã điểm danh hôm nay. Mỗi ngày mở trang web là một ngày trong chuỗi. Hãy quay lại vào ngày mai để giữ chuỗi!';
     var sparks = '<i></i><i></i><i></i><i></i><i></i><i></i>';
     return '<section class="page' + (ui.still ? ' still' : '') + '" id="streak">' + pghead(STREAK_NAME[kind], info.cur + ' ngày liên tiếp') +
-      '<div class="tabs" role="tablist">' + tabs + '</div>' +
       '<div class="fire-card' + (info.cur ? '' : ' cold') + '" style="--f:' + f.toFixed(2) + '"><div class="flame-wrap"><span class="flame" aria-hidden="true">🔥</span><span class="sparks" aria-hidden="true">' + sparks + '</span></div>' +
       '<div class="fire-body"><div class="fire-num"><b>' + info.cur + '</b><span>ngày liên tiếp</span></div>' +
       '<div class="fire-kv"><span>Chuỗi dài nhất <b>' + info.best + '</b></span><span>Tổng số ngày <b>' + info.total + '</b></span></div>' +
-      '<p class="fire-note">' + note + '</p>' +
-      (!isL && !info.today ? '<button type="button" class="btn btn-pink" data-act="go" data-go="#/">' + ic('bag') + '<span>Đặt món ngay</span></button>' : '') + '</div></div>' +
+      '<p class="fire-note">' + note + '</p></div></div>' +
       '<div class="st-grid"><section class="sec sm"><div class="sec-head"><h2 class="sec-title">Lịch theo dõi</h2></div><div class="cal" id="cal">' + calHtml(kind) + '</div></section>' +
       '<section class="sec sm"><div class="sec-head"><h2 class="sec-title">Phần thưởng chuỗi</h2></div><ul class="miles">' + milesHtml(kind, info) + '</ul>' +
       '<p class="hint">Mỗi mốc được thưởng 1 lần cho mỗi chuỗi. Nếu chuỗi bị đứt, bạn có thể nhận lại các mốc ở chuỗi mới.</p></section></div></section>';
@@ -3190,15 +3133,13 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function xBtn() { return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng">' + ic('x') + '</button>'; }
   function extrasHtml(e) {
     var out = [];
-    ['login', 'order'].forEach(function (k) {
-      var u = e.ups.filter(function (x) { return x.kind === k; }).pop();
-      if (u && u.cur >= 2) out.push('<li><span class="ex-i">🔥</span><span class="ex-t"><b>' + STREAK_NAME[k] + ': ' + u.cur + ' ngày liên tiếp</b></span></li>');
-    });
+    var lu = e.ups.filter(function (x) { return x.kind === 'login'; }).pop();
+    if (lu && lu.cur >= 2) out.push('<li><span class="ex-i">🔥</span><span class="ex-t"><b>' + STREAK_NAME.login + ': ' + lu.cur + ' ngày liên tiếp</b></span></li>');
     e.streaks.forEach(function (s) {
-      out.push('<li><span class="ex-i">🎁</span><span class="ex-t"><b>Mốc ' + s.days + ' ngày · ' + STREAK_NAME[s.kind] + '</b><small>+' + num(s.xp) + ' XP · +' + num(s.coins) + ' xu</small></span></li>');
+      out.push('<li><span class="ex-i">🎁</span><span class="ex-t"><b>Mốc ' + s.days + ' ngày · ' + STREAK_NAME[s.kind] + '</b><small>+' + num(s.xp) + ' XP</small></span></li>');
     });
     e.ach.slice(0, 8).forEach(function (a) {
-      out.push('<li><span class="ex-i">' + a.ic + '</span><span class="ex-t"><b>Thành tích: ' + esc(a.name) + '</b><small>+' + num(a.xp) + ' XP · +' + num(a.coins) + ' xu</small></span></li>');
+      out.push('<li><span class="ex-i">' + a.ic + '</span><span class="ex-t"><b>Thành tích: ' + esc(a.name) + '</b>' + (a.xp > 0 ? '<small>+' + num(a.xp) + ' XP</small>' : '') + '</span></li>');
     });
     if (e.ach.length > 8) out.push('<li><span class="ex-i">✨</span><span class="ex-t"><b>và ' + (e.ach.length - 8) + ' thành tích khác</b></span></li>');
     return out.length ? '<ul class="ex-list">' + out.join('') + '</ul>' : '';
@@ -3222,24 +3163,23 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         '<div class="cel-name">Bộ sưu tập đã hoàn tất!</div><div class="cel-sub">Bạn đã sở hữu đủ ' + SH_TOTAL + ' Shipper nên không còn Shipper mới để mở khóa. Cảm ơn bạn đã đồng hành!</div>';
     }
     return xBtn() + '<h2 class="cel-h">' + ic('okc') + ' Giao hàng thành công!</h2><p class="cel-p">' + sub + '</p>' + body +
-      '<div class="cel-rw"><small>Tổng thưởng</small><div>' + rwHtml(e.xp, e.coins) + '</div></div>' + extrasHtml(e) +
+      '<div class="cel-rw"><small>Tổng thưởng</small><div>' + rwHtml(e.xp) + '</div></div>' + extrasHtml(e) +
       '<div class="actions"><button type="button" class="btn btn-pink" data-act="go-close" data-go="#/shippers">' + ic('trophy') + '<span>Xem bộ sưu tập</span></button>' +
       '<button type="button" class="btn btn-yellow" data-act="close"><span>Tuyệt vời!</span></button></div>';
   }
   function rewardModalHtml(e) {
-    var u = e.ups.filter(function (x) { return x.kind === 'login' || x.kind === 'order'; }).pop();
+    var u = e.ups.filter(function (x) { return x.kind === 'login'; }).pop();
     return xBtn() + '<h2 class="cel-h">🎉 Chúc mừng bạn!</h2><div class="cel-stage cel-small"><span class="cel-rays" aria-hidden="true"></span><span class="cel-new fire">' + (e.streaks.length ? '🔥' : '🏅') + '</span></div>' +
       (u && e.streaks.length ? '<div class="cel-name">Chuỗi ' + u.cur + ' ngày</div>' : '') +
-      '<div class="cel-rw"><small>Tổng thưởng</small><div>' + rwHtml(e.xp, e.coins) + '</div></div>' + extrasHtml(e) +
+      (e.xp > 0 ? '<div class="cel-rw"><small>Tổng thưởng</small><div>' + rwHtml(e.xp) + '</div></div>' : '') + extrasHtml(e) +
       '<div class="actions"><button type="button" class="btn btn-yellow" data-act="close"><span>Tuyệt vời!</span></button></div>';
   }
   function levelModalHtml(e) {
-    var lv = e.levels, a = lv[0], b = lv[lv.length - 1], coins = lv.reduce(function (s, x) { return s + x.coins; }, 0);
+    var lv = e.levels, a = lv[0], b = lv[lv.length - 1];
     var nt = lv.filter(function (x) { return x.newTitle; }).pop(), L = lvInfo(S.game.xp);
     return xBtn() + '<h2 class="cel-h">⭐ Lên cấp!</h2><div class="cel-stage cel-small"><span class="cel-rays" aria-hidden="true"></span><span class="lvl-num">' + b.lv + '</span></div>' +
       '<div class="cel-name">' + (lv.length > 1 ? 'Cấp ' + (a.lv - 1) + ' → Cấp ' + b.lv : 'Cấp ' + b.lv) + '</div><div class="cel-sub">' + esc(b.title) + '</div>' +
       (nt ? '<div class="cel-unlock">' + ic('star') + '<span>Danh hiệu mới: ' + esc(nt.title) + '</span></div>' : '') +
-      '<div class="cel-rw"><small>Thưởng lên cấp</small><div><span class="rw">+' + num(coins) + ' xu</span></div></div>' +
       '<p class="cel-p">' + (L.max ? 'Bạn đã đạt cấp cao nhất!' : xpText(L)) + '</p>' +
       '<div class="actions"><button type="button" class="btn btn-pink" data-act="go-close" data-go="#/profile"><span>Xem hồ sơ</span></button>' +
       '<button type="button" class="btn btn-yellow" data-act="close"><span>Tiếp tục</span></button></div>';
@@ -3376,6 +3316,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
   function openQuick(id) {
     if (!DISH_BY_ID[id]) return;
+    touchRecent(id);
     ui.qa = { id: id, spices: [], sides: [], size: defSize(DISH_BY_ID[id]), qty: 1 };
     openModal(qaHtml(), function () { ui.qa = null; });
     var back = $('#modal-root .modal-back'), box = $('#modal-root .modal');
@@ -3419,7 +3360,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function otpUpdate() {
     var r = parseRoute(), now = Date.now();
     var pk = otpPick(now, r.name === 'track' ? r.arg : ''), o = pk.o;
-    var hide = !o || r.name === 'dish' || r.name === 'cart' || r.name === 'checkout';   // các trang này đã có thanh nút ở đáy
+    var hide = !o || r.name === 'cart' || r.name === 'checkout';   // các trang này đã có thanh nút ở đáy
     if (!otpEl) {
       if (hide) return;
       otpEl = document.createElement('div');
@@ -3493,21 +3434,18 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     'o-new': 'Có đơn vừa giao xong chưa xem',
     profile: 'Có nhiệm vụ mới hoặc nhiệm vụ chờ nhận thưởng',
     tasks: 'Có nhiệm vụ chờ nhận thưởng',
-    shipper: 'Có Shipper mới chưa xem',
-    'st-order': 'Chuỗi đặt đơn sắp đứt, hãy đặt đơn hôm nay'
+    shipper: 'Có Shipper mới chưa xem'
   };
   function dotState() {
     var now = Date.now(), g = S.game, today = dkey(now), sn = S.seen, c = {}, run = 0, fresh = 0, ready = 0, nsh = 0;
     S.orders.forEach(function (o) { if (!isDone(o, now)) run++; else if (!sn.o[o.id]) fresh++; });
     if (g.tasks.date === today) g.tasks.list.forEach(function (it) { var t = TASK_BY[it.id]; if (t && !it.c && it.p >= t.goal) ready++; });
     Object.keys(g.owned).forEach(function (k) { if (!sn.sh[k]) nsh++; });
-    var od = streakInfo('order');
     c.orders = run + fresh;
     c['o-new'] = fresh;
     c.tasks = ready;
     c.profile = ready + (sn.t === today ? 0 : 1);
     c.shipper = nsh;
-    c['st-order'] = (od.cur > 0 && !od.today) ? 1 : 0;
     return c;
   }
   /* ô chấm đỏ: luôn có sẵn trong HTML, chỉ ẩn/hiện (cls: rd-a = góc ngoài · rd-i = nằm trong dòng) */
@@ -3676,7 +3614,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       lead: 'Ăn Uống Thỏa Thích là website đặt đồ ăn <b>giả lập</b>: bạn chọn món, đặt hàng và theo dõi shipper như thật, nhưng không có món ăn, tiền hay giao hàng thật. Trang chạy được cả khi không có mạng.',
       s: [
         { id: 'start', h: 'Bắt đầu nhanh', b: dStep([
-          'Ở <b>Trang chủ</b>, bấm vào một món (hoặc bấm <b>ADD +</b> để thêm nhanh).',
+          'Ở <b>Trang chủ</b>, bấm <b>ADD +</b> ở món bạn muốn.',
           'Bấm thanh đỏ <b>Xem giỏ hàng</b> ở cuối Trang chủ (hiện khi giỏ có món, thay cho thanh Xem đơn hàng), kiểm tra món rồi sang bước <b>Thanh toán</b>.',
           'Chọn cách thanh toán và bấm <b>Đặt hàng</b>.',
           'Theo dõi shipper trên bản đồ đến khi đơn giao thành công, rồi nhận thưởng.'
@@ -3685,10 +3623,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           '<b>Tìm kiếm</b>: gõ tên món ở ô tìm kiếm trên Trang chủ, không cần gõ dấu. Khi bắt đầu gõ, trang tìm trong tất cả các nhóm.',
           '<b>Nhóm món</b>: thanh nhóm món nằm phía trên danh sách món, vuốt ngang sang trái hoặc phải để xem hết (máy tính: kéo chuột hoặc bấm mũi tên hai đầu). Có nút <b>All</b> (tất cả món) và 11 nhóm như Món phở và món nước, Món cơm và xôi, Món bánh mì và bánh Việt Nam…; mỗi nút có Emoji và số món. Bấm vào nhóm nào thì nút đó tự đổi màu và các món của nhóm hiện ngay bên dưới, không chuyển sang trang khác; tiêu đề chữ lớn đổi theo tên nhóm kèm số món. Nhóm chưa có món sẽ hiện 0. Bấm <b>All</b> để xem lại tất cả, các món được xếp theo từng nhóm.',
           '<b>Sắp xếp</b>: theo giá Cao đến Thấp hoặc Thấp đến Cao. Bấm lại mục đang chọn để bỏ sắp xếp.',
-          '<b>Chi tiết món</b>: chọn Gia vị và Ăn kèm (chọn được nhiều), chọn Kích thước Nhỏ (S), Vừa (M) hoặc Lớn (L) nếu món có cỡ (mặc định Vừa (M)), chỉnh số lượng rồi bấm Thêm vào giỏ hàng hoặc Mua ngay. Cùng một món nhưng khác kích thước sẽ nằm ở hai dòng riêng trong giỏ. Dưới tên món có ngôi sao điểm đánh giá kèm số lượt đánh giá (ví dụ 5,2K+) và chữ Free ship.',
-          '<b>Yêu thích / Đã lưu</b>: trái tim 🤍 (không khung) ở góc phải trên ảnh món. Bấm vào thì chuyển thành ❤️ và món tự vào mục <b>Đã lưu</b> ngay trên thanh nhóm món ở Trang chủ (không phải chuyển trang). Bấm <b>Đã lưu</b> để xem các món đã lưu, bấm lại trái tim để bỏ. Ở trang chi tiết món, nút <b>Yêu thích</b> đổi thành <b>Đã lưu</b> khi đã bấm. Món đã lưu được giữ trên máy của bạn.',
+          '<b>Chọn món</b>: bấm <b>ADD +</b> ở món bạn muốn để mở khung chọn Gia vị và Ăn kèm (chọn được nhiều), chọn Kích thước Nhỏ (S), Vừa (M) hoặc Lớn (L) nếu món có cỡ (mặc định Vừa (M)), chỉnh số lượng rồi bấm Thêm vào giỏ hàng. Cùng một món nhưng khác kích thước sẽ nằm ở hai dòng riêng trong giỏ. Dưới tên mỗi món ở Trang chủ có ngôi sao điểm đánh giá kèm số lượt đánh giá (ví dụ 5,2K+) và chữ Free ship.',
+          '<b>Yêu thích / Đã lưu</b>: trái tim 🤍 (không khung) ở góc phải trên ảnh món. Bấm vào thì chuyển thành ❤️ và món tự vào mục <b>Đã lưu</b> ngay trên thanh nhóm món ở Trang chủ (không phải chuyển trang). Bấm <b>Đã lưu</b> để xem các món đã lưu, bấm lại trái tim để bỏ. Món đã lưu được giữ trên máy của bạn.',
           '<b>ADD +</b> trên thẻ món mở khung thêm nhanh: chọn gia vị, ăn kèm, kích thước, số lượng rồi bấm Thêm vào giỏ hàng.',
-          '<b>Xem gần đây</b>: nằm ở cuối Trang chủ, liệt kê các món bạn vừa mở.'
+          '<b>Xem gần đây</b>: nằm ở cuối Trang chủ, liệt kê các món bạn vừa bấm <b>ADD +</b>.'
         ]) },
         { id: 'pay', h: 'Giỏ hàng và Thanh toán', b: dUl([
           '<b>Giỏ hàng</b>: bấm + hoặc − để đổi số lượng. Khi món chỉ còn 1, bấm − thì món tự động bị xóa khỏi giỏ. Bấm Mua hàng để thanh toán toàn bộ món trong giỏ.',
@@ -3702,18 +3640,17 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           'Thanh đỏ <b>Xem đơn hàng</b> dính ở cuối màn hình Trang chủ cho biết số đơn bạn đã đặt. Bấm vào để mở trang Đơn hàng có 4 tab: Đang đến, Deal đã mua, Lịch sử và Đơn nháp. Khi giỏ có món, thanh này đổi thành <b>Xem giỏ hàng</b>; bạn vẫn vào Đơn hàng được từ <b>Mục lục</b>.',
           'Ở trang theo dõi, bấm <b>Sao chép đơn hàng</b> để lấy toàn bộ thông tin đơn. Khi đơn giao thành công còn có nút Chia sẻ đơn hàng kèm hình ảnh.'
         ]) },
-        { id: 'game', h: 'Cấp độ, XP, Xu, chuỗi ngày và Shipper', b: dUl([
-          'Bấm vào thanh cấp độ ở Trang chủ để mở <b>Hồ sơ</b>: cấp độ, XP, xu, Nhiệm vụ hôm nay, Thành tích và Lịch sử lên cấp.',
-          'XP giúp bạn lên cấp, mỗi lần lên cấp được thêm xu. Xu là điểm thưởng để sưu tầm, không đổi được ra tiền hay hàng thật.',
-          'Kiếm XP và xu bằng cách: mở trang mỗi ngày, hoàn thành Nhiệm vụ hôm nay (bấm Nhận thưởng), đặt đơn, nhận đơn giao thành công và đạt thành tích.',
-          '<b>Chuỗi ngày</b>: chuỗi đăng nhập (mỗi ngày mở trang) và chuỗi đặt đơn (mỗi ngày có ít nhất 1 đơn giao thành công). Đạt mốc chuỗi sẽ được thưởng.',
+        { id: 'game', h: 'Cấp độ, XP, chuỗi đăng nhập và Shipper', b: dUl([
+          'Bấm vào thanh cấp độ ở Trang chủ để mở <b>Hồ sơ</b>: cấp độ, XP, Nhiệm vụ hôm nay, Thành tích và Lịch sử lên cấp.',
+          'XP giúp bạn lên cấp. XP là điểm thưởng để sưu tầm, không đổi được ra tiền hay hàng thật.',
+          'Kiếm XP bằng cách: mở trang mỗi ngày, hoàn thành Nhiệm vụ hôm nay (bấm Nhận thưởng), đặt đơn, nhận đơn giao thành công và đạt thành tích.',
+          '<b>Chuỗi đăng nhập</b>: mỗi ngày mở trang là một ngày trong chuỗi. Đạt mốc chuỗi sẽ được thưởng XP.',
           '<b>Shipper</b>: mỗi đơn giao thành công mở khóa 1 Shipper emoji mới, ngẫu nhiên và không trùng. Xem bộ sưu tập trong Hồ sơ.'
         ]) },
         { id: 'dots', h: 'Chấm đỏ thông báo', b: dP('Chấm đỏ nhắc bạn có việc cần xem hoặc nhận. Xem hoặc nhận xong, chấm tự tắt.') + dUl([
           '<b>Xem đơn hàng</b> (thanh đỏ ở Trang chủ, hoặc mục Đơn hàng trong Mục lục): có đơn đang đến hoặc vừa giao xong mà bạn chưa xem. Mở đơn để xem, hoặc mở tab Deal đã mua / Lịch sử để tắt chấm.',
           '<b>Thẻ người chơi</b> (Trang chủ): có nhiệm vụ mới hôm nay hoặc nhiệm vụ đã xong đang chờ Nhận thưởng. Mở Hồ sơ để xem, bấm Nhận thưởng cho từng nhiệm vụ.',
           '<b>Shipper</b>: bạn vừa mở khóa Shipper mới. Mở Bộ sưu tập Shipper để tắt chấm; Shipper mới được đánh dấu trong lưới.',
-          '<b>Chuỗi đặt đơn</b> (trong Hồ sơ): chuỗi đang chạy nhưng hôm nay chưa có đơn giao thành công. Đặt một đơn để giữ chuỗi, chấm tắt khi đơn giao xong.',
           'Khi đã cài đặt ứng dụng, một số thiết bị còn hiện số trên biểu tượng ứng dụng (tùy hệ điều hành và trình duyệt).'
         ]) },
         { id: 'custom', h: 'Mục lục và Cài đặt', b: dUl([
@@ -3752,7 +3689,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
             ['Giỏ hàng và thanh toán', 'Nhớ món trong giỏ và cách thanh toán đã chọn.'],
             ['Món đã lưu (Yêu thích)', 'Nhớ những món bạn đã bấm trái tim, hiện trong mục Đã lưu.'],
             ['Đơn hàng', 'Hiển thị đơn đang đến, Deal đã mua, Lịch sử, Đơn nháp và món xem gần đây.'],
-            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, xu, chuỗi ngày, Shipper, nhiệm vụ và những mục bạn đã xem (để tắt chấm đỏ).'],
+            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, chuỗi đăng nhập, Shipper, nhiệm vụ và những mục bạn đã xem (để tắt chấm đỏ).'],
             ['Mã trình duyệt ngẫu nhiên', 'Để đếm lượt truy cập một lần cho mỗi trình duyệt. Mã này không gắn với tên hay tài khoản.'],
             ['Ảnh món và tệp của trang', 'Lưu để xem được khi không có mạng và mở trang nhanh hơn.']
           ]) + dP('Các dữ liệu này nằm trong bộ nhớ của trình duyệt (localStorage, IndexedDB và Cache Storage) ngay trên máy bạn, không gửi lên máy chủ.') },
@@ -3785,8 +3722,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       lead: 'Khi dùng Ăn Uống Thỏa Thích, bạn đồng ý với các điều khoản dưới đây. Nếu không đồng ý, vui lòng ngừng sử dụng trang.',
       s: [
         { id: 'nature', h: 'Đây là website giả lập', b: dP('Ăn Uống Thỏa Thích là sản phẩm mô phỏng để giải trí và trình diễn. Không có món ăn thật được bán, không có shipper thật, không có giao hàng thật và không có giao dịch tiền thật. Mọi đơn hàng, thời gian giao, bản đồ và số tiền chỉ tồn tại trong trang.') },
-        { id: 'reward', h: 'Xu, XP và Free Ship', b: dUl([
-          'Xu, XP, cấp độ, chuỗi ngày và Shipper chỉ là yếu tố trò chơi. Chúng không có giá trị quy đổi ra tiền, hàng hóa hay dịch vụ.',
+        { id: 'reward', h: 'XP và Free Ship', b: dUl([
+          'XP, cấp độ, chuỗi đăng nhập và Shipper chỉ là yếu tố trò chơi. Chúng không có giá trị quy đổi ra tiền, hàng hóa hay dịch vụ.',
           '“Free Ship toàn quốc” là mô phỏng: phí giao hàng được hiển thị là Miễn phí cho mọi đơn.',
           'Chủ trang có thể thay đổi hoặc gỡ các ưu đãi này bất cứ lúc nào.'
         ]) },
@@ -3864,20 +3801,20 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     else if (!ui.shNew) { ui.shNew = {}; Object.keys(S.game.owned).forEach(function (k) { if (!S.seen.sh[k]) ui.shNew[k] = 1; }); }   /* nhớ Shipper mới để đánh dấu trong lưới */
     if (r.name !== 'checkout') { ui.cardEdit = false; ui.cardDraft = ''; }     /* rời trang Thanh toán → bỏ sửa dở, số thẻ luôn bị che */
     try {
-      if (r.name === 'dish' && !DISH_BY_ID[r.arg]) { replaceTo('#/'); return; }
+      if (r.name === 'dish') { replaceTo('#/'); return; }   /* trang chi tiết món đã gỡ: liên kết cũ về Trang chủ */
+      if (r.name === 'streak' && r.arg !== 'login') { replaceTo('#/streak/login'); return; }   /* chuỗi đặt đơn đã gỡ: liên kết cũ chuyển về chuỗi đăng nhập */
       if (r.name === 'cat') { ui.cat = CATS[r.arg] ? r.arg : 'all'; replaceTo('#/'); return; }   /* liên kết nhóm món cũ → Trang chủ, nhóm đó đang được chọn */
       if (r.name === 'checkout' && (!S.checkout || !S.checkout.items.length)) { replaceTo('#/cart'); return; }
       if (r.name === 'track' && !findOrder(r.arg)) { replaceTo('#/orders'); return; }
       switch (r.name) {
         case 'recent': html = viewRecent(); break;
         case 'orders': html = viewOrders(); break;
-        case 'dish': html = viewDish(r.arg); break;
         case 'cart': html = viewCart(); break;
         case 'checkout': html = viewCheckout(); break;
         case 'track': html = viewTrack(r.arg); break;
         case 'profile': html = viewProfile(); break;
         case 'shippers': html = viewShippers(); break;
-        case 'streak': html = viewStreak(r.arg === 'order' ? 'order' : 'login'); break;
+        case 'streak': html = viewStreak(); break;
         case 'guide': case 'privacy': case 'terms': html = viewDoc(r.name); break;
         default: html = viewHome();
       }
@@ -3924,7 +3861,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     go: function (el) { go(el.dataset.go); },
     back: function () { goBack(); },
     reload: function () { location.reload(); },
-    open: function (el) { go('#/dish/' + encodeURIComponent(el.dataset.id)); },
 
     panel: function (el) {
       var id = el.dataset.p, open = !ui.open[id];
@@ -4049,7 +3985,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     'sh-st': function (el) { ui.sh.s = el.dataset.v; updateShGrid(); },
     'sh-grp': function (el) { ui.sh.g = parseInt(el.dataset.v, 10); updateShGrid(); },
     'sh-clear': function () { ui.sh.q = ''; var q = $('#sq'); if (q) { q.value = ''; q.focus(); } updateShGrid(); },
-    'st-tab': function (el) { if (el.dataset.v !== parseRoute().arg) replaceTo('#/streak/' + el.dataset.v); },
     'cal-nav': function (el) {
       var c = ui.cal; if (!c) return;
       var m = c.m + parseInt(el.dataset.v, 10);
@@ -4060,12 +3995,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       copyText(shareState.text).then(function () { toast('Đã sao chép nội dung đơn hàng'); }).catch(function () { toast('Không sao chép được', 'warn'); });
     },
 
-    opt: function (el) {
-      var det = ui.detail; if (!det) return;
-      pickOpt(det, el);
-      updateDetail();
-    },
-    qty: function (el) { ui.detail.qty = clamp(ui.detail.qty + parseInt(el.dataset.v, 10), 1, 99); updateDetail(); },
     fav: function (el) {
       var id = el.dataset.id, d = DISH_BY_ID[id];
       if (!d) return;
@@ -4075,25 +4004,12 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       $$('.fav[data-id="' + id + '"]').forEach(function (b) {
         b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Đã lưu' : 'Yêu thích';
         var h = $('.hrt', b); if (h) h.textContent = on ? HEART_ON : HEART_OFF;
-        var l = $('.fl', b); if (l) l.textContent = on ? 'Đã lưu' : 'Yêu thích';
         if (on && !reduceMotion) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
       });
       syncSaved(on, id);
       if (on) sfx('ok');
       toast(on ? 'Đã lưu “' + d.name + '” vào mục Đã lưu' : 'Đã bỏ “' + d.name + '” khỏi mục Đã lưu');
     },
-    add: function () {
-      var det = ui.detail, d = DISH_BY_ID[det.id];
-      addToCart(det.id, det.spices.slice(), det.sides.slice(), det.qty, det.size);
-      sfx('add');
-      toast('Đã thêm ' + det.qty + ' “' + d.name + '” vào giỏ hàng');
-    },
-    buy: function () {
-      var det = ui.detail;
-      S.checkout = { items: [{ key: lineKey(det.id, det.spices, det.sides, det.size), id: det.id, spices: det.spices.slice(), sides: det.sides.slice(), size: det.size, qty: det.qty }], from: 'buy', draftId: '' };
-      saveNow(); go('#/checkout');
-    },
-
     'c-qty': function (el) {
       var l = S.cart.filter(function (x) { return x.key === el.dataset.key; })[0];
       if (!l) return;
