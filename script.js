@@ -723,8 +723,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       tasksDone: 0,
       login: defaultStreak(), order: defaultStreak(),
       tasks: { date: '', list: [] },
-      ach: {},               // {id: thời điểm đạt}
-      vch: { date: '', got: {} }   // voucher đã nhận trong ngày
+      ach: {}                // {id: thời điểm đạt}
     };
   }
   function numOr(x, d) { x = Number(x); return isFinite(x) ? x : d; }
@@ -778,10 +777,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       });
     }
     if (isObj(r.ach)) Object.keys(r.ach).forEach(function (id) { if (ACH_BY[id] && typeof r.ach[id] === 'number') g.ach[id] = r.ach[id]; });
-    if (isObj(r.vch) && /^\d{4}-\d{2}-\d{2}$/.test(r.vch.date || '') && isObj(r.vch.got)) {
-      g.vch.date = r.vch.date;
-      Object.keys(r.vch.got).slice(0, 12).forEach(function (id) { if (/^v\d{1,2}$/.test(id) && r.vch.got[id]) g.vch.got[id] = 1; });
-    }
     return g;
   }
 
@@ -800,13 +795,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function lsSet(k, v) {
     try { window.localStorage.setItem(k, v); return true; } catch (e) { memStore[k] = v; return false; }
   }
-
-  /* ---- Mã giảm giá (nhận ở banner trang chủ, nhập ở bước Thanh toán) ---- */
-  var COUPON_CODE = 'AUT15';
-  var COUPONS = {};
-  COUPONS[COUPON_CODE] = { pct: 15, max: 15000 };
-  function couponOf(v) { var c = String(v || '').replace(/\s+/g, '').toUpperCase(); return COUPONS[c] ? c : ''; }
-  function couponDisc(total, code) { var c = COUPONS[code]; return c ? Math.min(Math.round(total * c.pct / 100), c.max) : 0; }
 
   function defaultState() {
     return {
@@ -868,7 +856,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     }
     if (isObj(raw.checkout) && Array.isArray(raw.checkout.items)) {
       var ci = raw.checkout.items.map(sanitizeLine).filter(Boolean);
-      if (ci.length) s.checkout = { items: ci, from: raw.checkout.from || 'cart', draftId: raw.checkout.draftId || '', coupon: couponOf(raw.checkout.coupon) };
+      if (ci.length) s.checkout = { items: ci, from: raw.checkout.from || 'cart', draftId: raw.checkout.draftId || '' };
     }
     if (PAYMENTS.some(function (p) { return p.id === raw.pay && !p.hide; })) s.pay = raw.pay;
     if (raw.sort === 'asc' || raw.sort === 'desc') s.sort = raw.sort;
@@ -1461,7 +1449,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       lines.push((i + 1) + '. ' + d.name + ' x' + it.qty + ' — ' + money(it.unit * it.qty) + (ot ? '\n   (' + ot + ')' : ''));
     });
     lines.push('', 'Phương thức thanh toán: ' + payOf(o.pay).name, 'Phí giao hàng: Miễn phí (Free Ship toàn quốc)');
-    if (o.disc > 0) lines.push('Mã giảm giá ' + (o.code || '') + ': -' + money(o.disc));
     lines.push('Tổng cộng: ' + money(o.sum));
     return lines.join('\n');
   }
@@ -1750,11 +1737,15 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<div class="dish-meta' + (cls ? ' ' + cls : '') + '"><span class="rate">' + ic('star') + '<span class="rv">' + rate1(d.rating) + '</span><span class="sold">(' + kText(d.sold) + ')</span></span>' +
       '<span class="fship">' + ic('truck') + '<span>Free ship</span></span></div>';
   }
-  /* Nút Yêu thích: trắng khi chưa bấm, đỏ khi đã bấm. cls 'big' = dạng có chữ (trang chi tiết) */
+  /* Nút trái tim (không khung): 🤍 khi chưa bấm, ❤️ khi đã bấm = đã lưu vào mục "Đã lưu".
+     cls 'big' = dạng có chữ ở trang chi tiết ("Yêu thích" → "Đã lưu") */
+  var HEART_OFF = '\uD83E\uDD0D', HEART_ON = '\u2764\uFE0F';
+  function savedCount() { return Object.keys(S.fav).filter(function (k) { return DISH_BY_ID[k]; }).length; }
   function favBtn(id, cls) {
-    var on = !!S.fav[id], d = DISH_BY_ID[id];
-    return '<button type="button" class="fav' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" data-act="fav" data-id="' + esc(id) + '" aria-pressed="' + on + '" aria-label="Yêu thích: ' + esc(d.name) + '" title="Yêu thích">' +
-      ic('heart') + (cls === 'big' ? '<span>Yêu thích</span>' : '') + '</button>';
+    var on = !!S.fav[id], d = DISH_BY_ID[id], big = cls === 'big';
+    return '<button type="button" class="fav' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" data-act="fav" data-id="' + esc(id) + '" aria-pressed="' + on + '"' +
+      (big ? '' : ' aria-label="Yêu thích: ' + esc(d.name) + '"') + ' title="' + (on ? 'Đã lưu' : 'Yêu thích') + '">' +
+      '<span class="hrt" aria-hidden="true">' + (on ? HEART_ON : HEART_OFF) + '</span>' + (big ? '<span class="fl">' + (on ? 'Đã lưu' : 'Yêu thích') + '</span>' : '') + '</button>';
   }
 
   function tbtn(id, icon, label) {
@@ -1863,7 +1854,17 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       (items.length ? '<div class="grid">' + items.map(dishCard).join('') + '</div>' : emptyCat()) + '</section>';
   }
   /* All → mọi nhóm có món, mỗi nhóm một tiêu đề lớn; chọn một nhóm → chỉ tiêu đề + món của nhóm đó (nhóm trống vẫn hiện tiêu đề với số 0) */
+  function emptySaved() {
+    return '<div class="no-result"><span class="big" aria-hidden="true">' + HEART_OFF + '</span>Chưa có món nào trong Đã lưu.<br>Nhấn trái tim ở món bạn thích, món sẽ tự vào đây.' +
+      '<br><button type="button" class="btn btn-pink" data-act="home-cat" data-c="all"><span>Xem tất cả món</span></button></div>';
+  }
+  function savedSection(items) {
+    return '<section class="grp" id="grp-saved" aria-labelledby="grp-t-saved">' +
+      '<h2 class="grp-title" id="grp-t-saved"><span class="grp-e" aria-hidden="true">' + HEART_ON + '</span>' + titleWithCount('Đã lưu', items.length) + '</h2>' +
+      (items.length ? '<div class="grid">' + items.map(dishCard).join('') + '</div>' : emptySaved()) + '</section>';
+  }
   function groupsHtml(list) {
+    if (ui.cat === 'saved') return savedSection(list);
     if (ui.cat !== 'all') return groupSection(ui.cat, list);
     return CAT_ORDER.map(function (c) {
       var items = list.filter(function (d) { return d.cat === c; });
@@ -1891,19 +1892,20 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
      Bấm nhóm nào thì nút đó đổi màu và món của nhóm hiện ngay bên dưới (không chuyển trang). */
   function homeList() {
     var list = filterDishes(DISHES, ui.q);
-    if (ui.cat !== 'all') list = list.filter(function (d) { return d.cat === ui.cat; });
+    if (ui.cat === 'saved') list = list.filter(function (d) { return S.fav[d.id]; });
+    else if (ui.cat !== 'all') list = list.filter(function (d) { return d.cat === ui.cat; });
     return sortedDishes(list);
   }
   function chipHtml(c) {
-    var all = c === 'all', n = all ? DISHES.length : catCount(c), on = ui.cat === c;
-    return '<button type="button" class="chip' + (on ? ' on' : '') + (n ? '' : ' zero') + '" data-act="home-cat" data-c="' + c + '" aria-pressed="' + on + '" style="--h:' + (all ? 50 : CATS[c].h) + '">' +
-      '<span class="chip-e" aria-hidden="true">' + (all ? '✨' : CATS[c].emoji) + '</span>' +
-      '<span class="chip-t">' + (all ? 'All' : esc(CATS[c].title)) + '</span><span class="chip-n">' + n + '</span></button>';
+    var all = c === 'all', sv = c === 'saved', n = all ? DISHES.length : sv ? savedCount() : catCount(c), on = ui.cat === c;
+    return '<button type="button" class="chip' + (on ? ' on' : '') + (n || sv ? '' : ' zero') + (sv ? ' saved' : '') + '" data-act="home-cat" data-c="' + c + '" aria-pressed="' + on + '" style="--h:' + (all ? 50 : sv ? 350 : CATS[c].h) + '">' +
+      '<span class="chip-e" aria-hidden="true">' + (all ? '✨' : sv ? HEART_ON : CATS[c].emoji) + '</span>' +
+      '<span class="chip-t">' + (all ? 'All' : sv ? 'Đã lưu' : esc(CATS[c].title)) + '</span><span class="chip-n">' + n + '</span></button>';
   }
   function catbarHtml() {
     return '<div class="catbar" id="catbar">' +
       '<button type="button" class="cb-arrow cb-l" data-act="catbar-go" data-d="-1" tabindex="-1" aria-hidden="true">' + ic('chevL', '', 2.6) + '</button>' +
-      '<div class="cb-scroll" id="cb-scroll" role="group" aria-label="Nhóm món ăn. Vuốt ngang để xem thêm nhóm">' + ['all'].concat(CAT_ORDER).map(chipHtml).join('') + '</div>' +
+      '<div class="cb-scroll" id="cb-scroll" role="group" aria-label="Nhóm món ăn. Vuốt ngang để xem thêm nhóm">' + ['all', 'saved'].concat(CAT_ORDER).map(chipHtml).join('') + '</div>' +
       '<button type="button" class="cb-arrow cb-r" data-act="catbar-go" data-d="1" tabindex="-1" aria-hidden="true">' + ic('chevR', '', 2.6) + '</button></div>';
   }
   /* các hàm phụ của thanh nhóm món */
@@ -1955,7 +1957,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     });
   }
   function cbSelect(c) {
-    if (c !== 'all' && !CATS[c]) c = 'all';
+    if (c !== 'all' && c !== 'saved' && !CATS[c]) c = 'all';
     ui.cat = c;
     updateHomeList(); cbCenter(true);
     var m = $('#home-menu'), bar = $('#catbar');
@@ -1964,7 +1966,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       if (window.pageYOffset > top + 2) window.scrollTo(0, Math.max(0, top));
     }
     var live = $('#cat-live');
-    if (live) live.textContent = (c === 'all' ? 'All' : CATS[c].title) + ': ' + (c === 'all' ? DISHES.length : catCount(c)) + ' món';
+    if (live) live.textContent = (c === 'all' ? 'All' : c === 'saved' ? 'Đã lưu' : CATS[c].title) + ': ' + (c === 'all' ? DISHES.length : c === 'saved' ? savedCount() : catCount(c)) + ' món';
   }
   function viewHome() {
     var list = homeList();
@@ -1973,7 +1975,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="topbar">' + menuBtn() + '<label class="search">' + ic('search') +
       '<input id="q" type="search" placeholder="Tìm kiếm" aria-label="Tìm kiếm" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(ui.q) + '">' +
       '<button type="button" class="clear" id="q-clear" data-act="clear-q" aria-label="Xóa tìm kiếm"' + (ui.q ? '' : ' hidden') + '>' + ic('x') + '</button></label></div>' +
-      bannerHtml() +
       '<header class="hero">' +
       '<div class="stickers" aria-hidden="true"><span class="stk s1">🍔</span><span class="stk s2">🍜</span><span class="stk s3">🍚</span><span class="stk s4">🌶️</span></div>' +
       '<div class="hero-text">' +
@@ -2042,6 +2043,20 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
   function listTitle(n) {
     return ui.q.trim() ? 'Kết quả cho “' + esc(ui.q.trim()) + '” <span class="count-pill">' + n + '</span>' : '';
+  }
+  /* bấm tim → số trên nút "Đã lưu" đổi ngay tại chỗ; đang xem Đã lưu mà bỏ tim thì thẻ món biến mất ngay */
+  function syncSaved(on, id) {
+    var n = $('.chip[data-c="saved"] .chip-n');
+    if (n) {
+      n.textContent = String(savedCount());
+      if (!reduceMotion) { n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); }
+    }
+    if (ui.cat === 'saved' && !on && $('#dish-grid')) {
+      var card = $('#dish-grid .fav[data-id="' + id + '"]');
+      card = card && card.closest ? card.closest('.dish') : null;
+      if (card && !reduceMotion) { card.classList.add('out'); setTimeout(function () { if ($('#dish-grid') && ui.cat === 'saved') updateHomeList(); }, 230); }
+      else updateHomeList();
+    }
   }
   function updateHomeList() {
     var list = homeList();
@@ -2212,20 +2227,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (on) { bx.removeAttribute('inert'); bx.removeAttribute('aria-hidden'); } else { bx.setAttribute('inert', ''); bx.setAttribute('aria-hidden', 'true'); }
     if (!on && ui.cardEdit) { ui.cardEdit = false; ui.cardDraft = ''; paintCard(false, false); }   /* đổi sang cách khác → bỏ sửa dở */
   }
-  function couponBox(cp, disc) {
-    var body;
-    if (cp) {
-      body = '<div class="cpn cpn-on"><span class="cpn-ic">' + icSz('check', '', 2.8, 20) + '</span><span class="cpn-t"><b>' + esc(cp) + '</b><small>' + (disc ? 'Giảm 15% · tiết kiệm ' + money(disc) : 'Đã áp dụng') + '</small></span>' +
-        '<button type="button" class="icon-btn cpn-x" data-act="cpn-off" aria-label="Gỡ mã giảm giá">' + icSz('x', '', 2.4, 18) + '</button></div>';
-    } else {
-      body = '<div class="cpn"><div class="cpn-row"><input id="cpn-in" class="cpn-in" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-label="Mã giảm giá" placeholder="Nhập mã giảm giá" aria-describedby="cpn-msg">' +
-        '<button type="button" class="btn btn-sm btn-yellow" data-act="cpn-apply">Áp dụng</button></div>' +
-        '<p class="cpn-msg" id="cpn-msg" role="status"></p></div>';
-    }
-    return '<div class="box box-cpn"><h2>' + ic('hash') + 'Mã giảm giá</h2>' + body + '</div>';
-  }
   function viewCheckout() {
-    var items = S.checkout.items, total = sumLines(items), cp = couponOf(S.checkout.coupon), disc = couponDisc(total, cp);
+    var items = S.checkout.items, total = sumLines(items);
     var pays = PAYMENTS.filter(function (p) { return !p.hide; }).map(function (p) {
       var on = S.pay === p.id;
       return '<button type="button" class="opt round' + (on ? ' active' : '') + '" role="radio" aria-checked="' + on + '" data-act="pay" data-v="' + p.id + '">' +
@@ -2234,15 +2237,13 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<section class="page">' + pghead('Thanh toán', '', true) + '<div class="co"><div class="stack">' +
       '<div class="box"><h2>' + ic('pin') + 'Địa chỉ giao hàng:</h2><div class="addr"><span class="pin">' + ic('home') + '</span><span>Nhà mình<small>Giao tận nơi · Miễn phí giao hàng</small></span></div></div>' +
       '<div class="box"><h2>' + ic('bag') + 'Món đã chọn</h2>' + items.map(liRow).join('') + '</div>' +
-      couponBox(cp, disc) +
       '<div class="box"><h2>' + ic('card') + 'Phương thức thanh toán</h2><div class="pay-list" role="radiogroup" aria-label="Phương thức thanh toán">' + pays + '</div>' + cardBox() +
       '<p class="note" style="margin-top:.8rem">' + ic('info') + '<span>Đây là website giả lập: không có giao dịch thật, vui lòng không nhập số thẻ thật.</span></p></div></div>' +
       '<aside class="box sum-box"><h2>' + ic('receipt') + 'Tóm tắt</h2>' +
       '<div class="total-line"><span>Tạm tính (' + qtyOf(items) + ' món)</span><span>' + money(total) + '</span></div>' +
-      (disc ? '<div class="total-line" style="margin-top:.3rem"><span>Mã giảm giá (' + esc(cp) + ')</span><span style="color:var(--ok)">−' + money(disc) + '</span></div>' : '') +
       '<div class="total-line" style="margin-top:.3rem"><span>Phí giao hàng <small class="fs-tag">Free Ship toàn quốc</small></span><span style="color:var(--ok)">Miễn phí</span></div>' +
       '<hr class="rule">' +
-      '<div class="grand"><span>Tổng cộng</span><span class="v">' + money(total - disc) + '</span></div>' +
+      '<div class="grand"><span>Tổng cộng</span><span class="v">' + money(total) + '</span></div>' +
       '<div class="actions" style="margin-top:1rem"><button type="button" class="btn btn-big btn-pink" data-act="place">' + ic('check') + '<span>Đặt hàng</span></button>' +
       '<button type="button" class="btn" data-act="draft-save">' + ic('file') + '<span>Lưu đơn nháp</span></button></div></aside></div></section>';
   }
@@ -2539,7 +2540,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="box"><h2>' + ic('bag') + 'Đơn hàng của bạn</h2>' + o.items.map(liRow).join('') +
       '<div class="total-line" style="margin-top:.6rem"><span>' + ic('pin', '') + ' Giao tới: <b>Nhà mình</b></span></div>' +
       '<div class="total-line"><span>Thanh toán: <b>' + esc(payOf(o.pay).name) + '</b></span></div>' +
-      (o.disc > 0 ? '<div class="total-line"><span>Mã giảm giá (' + esc(o.code || '') + ')</span><b style="color:var(--ok)">−' + money(o.disc) + '</b></div>' : '') +
       '<div class="total-line"><span>Phí giao hàng: <b>Miễn phí</b> <small class="fs-tag">Free Ship toàn quốc</small></span></div>' +
       '<div class="grand" style="margin-top:.6rem"><span>Tổng cộng</span><span class="v">' + money(o.sum) + '</span></div></div>' +
       '<div class="actions"><button type="button" class="btn btn-violet" id="t-share" data-act="o-share" data-id="' + esc(o.id) + '"' + (done ? '' : ' hidden') + '>' + ic('share') + '<span>Chia sẻ</span></button>' +
@@ -2967,16 +2967,14 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<span class="t"><b>' + val + '</b><small>' + lbl + '</small></span></button>';
   }
   function playerHtml() {
-    var g = S.game, L = lvInfo(g.xp), sh = curShipper(), lg = streakInfo('login'), od = streakInfo('order');
+    var g = S.game, L = lvInfo(g.xp), sh = curShipper(), lg = streakInfo('login');
     return '<button type="button" class="pl-main" data-act="go" data-go="#/profile" aria-label="Mở hồ sơ của bạn">' +
       '<span class="pl-av"><span class="pl-emo">' + sh.e + '</span><span class="pl-lv">Cấp ' + L.lv + '</span>' + dotHtml('profile', 'rd-a rd-av') + '</span>' +
       '<span class="pl-info"><span class="pl-title">' + esc(titleOf(L.lv)) + '</span>' +
       '<span class="pl-meta">Shipper hiện tại: <b>' + esc(sh.n) + '</b></span>' + xpBar(L) +
       '<span class="pl-xp">' + xpText(L) + '</span></span>' + ic('chevR', 'pl-go') + '</button>' +
       '<div class="pl-stats">' +
-      plChip('#/profile', ic('coin'), num(g.coins), 'Xu') +
       plChip('#/streak/login', '🔥', plural0(lg.cur, 'ngày'), 'Chuỗi đăng nhập', !lg.cur) +
-      plChip('#/streak/order', '🚚', plural0(od.cur, 'ngày'), 'Chuỗi đặt đơn', !od.cur, 'st-order') +
       plChip('#/shippers', '🧩', ownedCount() + '/' + SH_TOTAL, 'Shipper', false, 'shipper') + '</div>';
   }
 
@@ -3487,558 +3485,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ==========================================================================
-     16g. BANNER SLIDER QUẢNG CÁO (tranh món ăn vẽ bằng SVG · hoạt động offline)
-     ========================================================================== */
-  var bnSeed = 7;
-  function bnRnd() { bnSeed = (bnSeed * 16807) % 2147483647; return (bnSeed - 1) / 2147483646; }
-  function bnR(x) { return Math.round(x * 10) / 10; }
-  function bnU(p, n) { return 'url(#' + p + n + ')'; }
-  function bnG(x, y, rot, s, inner) {
-    return '<g transform="translate(' + bnR(x) + ' ' + bnR(y) + ')' + (rot ? ' rotate(' + rot + ')' : '') + (s && s !== 1 ? ' scale(' + s + ')' : '') + '">' + inner + '</g>';
-  }
-  function bnStop(o, c, a) { return '<stop offset="' + o + '" stop-color="' + c + '"' + (a != null ? ' stop-opacity="' + a + '"' : '') + '/>'; }
-  function bnLin(id, x1, y1, x2, y2, stops) {
-    return '<linearGradient id="' + id + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '">' + stops + '</linearGradient>';
-  }
-  function bnRad(id, cx, cy, r, stops) {
-    return '<radialGradient id="' + id + '" cx="' + cx + '" cy="' + cy + '" r="' + r + '">' + stops + '</radialGradient>';
-  }
-
-  /* gradient + bộ lọc dùng chung cho mọi tranh (id có tiền tố p để không trùng giữa các slide) */
-  function bnDefs(p, extra) {
-    return '<defs>' +
-      '<filter id="' + p + 'bl" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="9"/></filter>' +
-      '<filter id="' + p + 'b2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>' +
-      bnLin(p + 'lf', 0, 0, 1, 1, bnStop(0, '#a6ea62') + bnStop(1, '#1d9a40')) +
-      bnLin(p + 'wd', 0, 0, 0, 1, bnStop(0, '#f6cf8c') + bnStop(.5, '#cf9244') + bnStop(1, '#8c5622')) +
-      bnLin(p + 'pb', 0, 0, 1, 0, bnStop(0, '#b9c5da') + bnStop(.17, '#ffffff') + bnStop(.58, '#eef2f8') + bnStop(1, '#a3b1c9')) +
-      bnLin(p + 'pr', 0, 0, 0, 1, bnStop(0, '#ffffff') + bnStop(1, '#d3dcec')) +
-      bnRad(p + 'bf', .4, .4, .75, bnStop(0, '#f6a193') + bnStop(.65, '#d0675a') + bnStop(1, '#a14436')) +
-      (extra || '') + '</defs>';
-  }
-
-  /* chiếc lá thơm (húng quế, rau thơm) hướng sang phải từ gốc */
-  function bnLeaf(p, x, y, rot, s) {
-    return bnG(x, y, rot, s,
-      '<path d="M0 0C10-24 42-30 70-6C44 20 12 24 0 0Z" fill="' + bnU(p, 'lf') + '"/>' +
-      '<path d="M3 0C24-4 46-6 66-6" stroke="rgba(0,70,20,.5)" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
-      '<path d="M16-3C22-14 30-17 38-17M30-4C36-12 44-14 50-13M16 3C22 12 30 14 38 13" stroke="rgba(255,255,255,.38)" stroke-width="1.2" fill="none" stroke-linecap="round"/>');
-  }
-
-  /* sợi bún / mì / phở cuộn trong nước dùng */
-  function bnStrands(sx, sy, ax, ay, n, w, c1, c2) {
-    var s = '', i, k, x, y, d, a;
-    for (i = 0; i < n; i++) {
-      x = sx + (bnRnd() * 2 - 1) * ax * .9; y = sy + (bnRnd() * 2 - 1) * ay * .85;
-      d = 'M' + bnR(x) + ' ' + bnR(y);
-      for (k = 0; k < 3; k++) {
-        a = (bnRnd() * 2 - 1) * 54;
-        d += 'q' + bnR(a * .55) + ' ' + bnR(-13 + bnRnd() * 26) + ' ' + bnR(a * 1.3) + ' ' + bnR(-5 + bnRnd() * 10);
-      }
-      s += '<path d="' + d + '" stroke="' + c2 + '" stroke-width="' + (w + 1.6) + '" opacity=".42" transform="translate(0 1.8)"/>' +
-        '<path d="' + d + '" stroke="' + c1 + '" stroke-width="' + w + '"/>' +
-        '<path d="' + d + '" stroke="#fff" stroke-width="' + bnR(w * .28) + '" opacity=".7" transform="translate(0 -.9)"/>';
-    }
-    return '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' + s + '</g>';
-  }
-
-  /* lát hành lá */
-  function bnScallions(sx, sy, ax, ay, n) {
-    var s = '', i, x, y;
-    for (i = 0; i < n; i++) {
-      x = sx + (bnRnd() * 2 - 1) * ax * .88; y = sy + (bnRnd() * 2 - 1) * ay * .8;
-      s += '<ellipse cx="' + bnR(x) + '" cy="' + bnR(y) + '" rx="5.2" ry="3" fill="#2fae4c"/><ellipse cx="' + bnR(x) + '" cy="' + bnR(y - .4) + '" rx="2.6" ry="1.4" fill="#c7f08a"/>';
-    }
-    return s;
-  }
-
-  /* hơi nóng bốc lên (có hoạt ảnh bằng CSS) */
-  function bnSteam(p, xs, y0, h) {
-    var s = '', i;
-    for (i = 0; i < xs.length; i++) {
-      s += '<path class="bn-st" style="animation-delay:' + (i * .9) + 's" d="M' + xs[i] + ' ' + y0 + 'c-22-' + bnR(h * .18) + ' 22-' + bnR(h * .38) + ' 0-' + bnR(h * .55) + 'c-20-' + bnR(h * .17) + ' 18-' + bnR(h * .3) + ' -2-' + bnR(h * .45) + '" />';
-    }
-    return '<g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".5" filter="' + bnU(p, 'b2') + '">' + s + '</g>';
-  }
-
-  /* đôi đũa gác xiên */
-  function bnChop(p, x1, y1, x2, y2, gap) {
-    var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy), nx = -dy / L, ny = dx / L, s = '', k, o;
-    for (k = 0; k < 2; k++) {
-      o = (k ? gap : 0);
-      s += '<line x1="' + bnR(x1 + nx * o) + '" y1="' + bnR(y1 + ny * o) + '" x2="' + bnR(x2 + nx * o * 1.15) + '" y2="' + bnR(y2 + ny * o * 1.15) + '" stroke="rgba(0,0,0,.22)" stroke-width="8" stroke-linecap="round" transform="translate(5 8)" filter="' + bnU(p, 'b2') + '"/>' +
-        '<line x1="' + bnR(x1 + nx * o) + '" y1="' + bnR(y1 + ny * o) + '" x2="' + bnR(x2 + nx * o * 1.15) + '" y2="' + bnR(y2 + ny * o * 1.15) + '" stroke="#b97a33" stroke-width="7.4" stroke-linecap="round"/>' +
-        '<line x1="' + bnR(x1 + nx * (o - 1.4)) + '" y1="' + bnR(y1 + ny * (o - 1.4)) + '" x2="' + bnR(x2 + nx * (o - 1.4) * 1.15) + '" y2="' + bnR(y2 + ny * (o - 1.4) * 1.15) + '" stroke="#f3cf8e" stroke-width="3" stroke-linecap="round" opacity=".9"/>';
-    }
-    return s;
-  }
-
-  /* nửa quả chanh */
-  function bnLime(p, x, y, rot, s) {
-    var seg = '', i;
-    for (i = 0; i < 6; i++) seg += '<path d="M0 0L' + bnR(Math.cos((i - 2.5) * .5) * 22) + ' ' + bnR(Math.sin((i - 2.5) * .5) * 22) + '" stroke="#e9f6a8" stroke-width="2.2"/>';
-    return bnG(x, y, rot, s,
-      '<ellipse cx="3" cy="7" rx="30" ry="9" fill="#000" opacity=".25" filter="' + bnU(p, 'b2') + '"/>' +
-      '<path d="M-28 0A28 28 0 0 0 28 0Z" fill="#1d9a40"/>' +
-      '<path d="M-24 0A24 24 0 0 0 24 0Z" fill="#c9ec6a"/>' +
-      '<path d="M-24 0A24 24 0 0 0 24 0Z" fill="none" stroke="#e7f7a0" stroke-width="1.5"/>' +
-      '<g transform="translate(0 0)" fill="none">' + seg + '</g>' +
-      '<path d="M-28 0H28" stroke="#e6f6a3" stroke-width="2"/>' +
-      '<path d="M-17 7A17 17 0 0 0-4 18" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>');
-  }
-
-  /* trái ớt */
-  function bnChili(x, y, rot, s) {
-    return bnG(x, y, rot, s,
-      '<path d="M0 0C14 -6 40 -4 52 8C58 14 50 18 42 14C28 8 12 8 0 5Z" fill="#e0211b"/>' +
-      '<path d="M0 0C14 -6 40 -4 52 8C46 3 20 -1 3 1Z" fill="#ff6a58" opacity=".85"/>' +
-      '<path d="M0 0C-5-2-8-8-6-12C-3-8 0-6 3 0Z" fill="#2b8a3e"/>');
-  }
-
-  /* lát ớt khoanh */
-  function bnChiliRing(x, y, r) {
-    return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#ee3a2c"/><circle cx="' + x + '" cy="' + y + '" r="' + bnR(r * .55) + '" fill="#ffd9a8"/><circle cx="' + (x - r * .15) + '" cy="' + y + '" r="' + bnR(r * .2) + '" fill="#fff6dc"/>';
-  }
-
-  /* BÁT SỨ: p tiền tố id; o = {cx, cy, rx, ry, d, band, band2, soupA, soupB}; inner = nội dung trong mặt nước */
-  function bnBowl(p, o, inner) {
-    var cx = o.cx, cy = o.cy, rx = o.rx, ry = o.ry, d = o.d, fx = rx * .36, by = cy + d, s = '';
-    var body = 'M' + (cx - rx) + ' ' + cy + 'C' + (cx - rx) + ' ' + bnR(cy + d * .62) + ' ' + bnR(cx - fx - rx * .3) + ' ' + by + ' ' + bnR(cx - fx) + ' ' + by +
-      'A' + bnR(fx) + ' ' + bnR(ry * .36) + ' 0 0 0 ' + bnR(cx + fx) + ' ' + by +
-      'C' + bnR(cx + fx + rx * .3) + ' ' + by + ' ' + (cx + rx) + ' ' + bnR(cy + d * .62) + ' ' + (cx + rx) + ' ' + cy + 'Z';
-    var bandY = cy + d * .34, sag = ry * 1.7;
-    var curve = 'M' + (cx - rx - 14) + ' ' + bnR(bandY) + 'Q' + cx + ' ' + bnR(bandY + sag) + ' ' + (cx + rx + 14) + ' ' + bnR(bandY);
-    var curve2 = 'M' + (cx - rx - 14) + ' ' + bnR(bandY + d * .17) + 'Q' + cx + ' ' + bnR(bandY + d * .17 + sag * .86) + ' ' + (cx + rx + 14) + ' ' + bnR(bandY + d * .17);
-    var sy = cy + 5, sax = rx - 17, say = ry - 11;
-    s += '<ellipse cx="' + cx + '" cy="' + (by + 10) + '" rx="' + bnR(rx * 1.08) + '" ry="' + bnR(ry * .72) + '" fill="#000" opacity=".34" filter="' + bnU(p, 'bl') + '" transform="translate(16 6)"/>';
-    s += '<clipPath id="' + p + 'bc"><path d="' + body + '"/></clipPath>';
-    s += '<path d="' + body + '" fill="' + bnU(p, 'pb') + '"/>';
-    s += '<g clip-path="' + bnU(p, 'bc') + '">' +
-      '<path d="' + curve + '" stroke="' + o.band + '" stroke-width="' + bnR(d * .14) + '" fill="none"/>' +
-      '<path d="' + curve + '" stroke="#fff" stroke-width="3" stroke-dasharray="1 15" stroke-linecap="round" fill="none" opacity=".85"/>' +
-      '<path d="' + curve2 + '" stroke="' + o.band + '" stroke-width="3.4" fill="none"/>' +
-      '<path d="M' + (cx - rx * .8) + ' ' + bnR(cy + d * .2) + 'Q' + bnR(cx - rx * .66) + ' ' + bnR(cy + d * .78) + ' ' + bnR(cx - rx * .34) + ' ' + bnR(by - 8) + '" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none" opacity=".75" filter="' + bnU(p, 'b2') + '"/>' +
-      '<rect x="' + bnR(cx + rx * .5) + '" y="' + cy + '" width="' + bnR(rx * .6) + '" height="' + d + '" fill="rgba(40,60,110,.22)" filter="' + bnU(p, 'bl') + '"/>' +
-      '</g>';
-    s += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + bnU(p, 'pr') + '"/>';
-    s += '<ellipse cx="' + cx + '" cy="' + (cy + 1) + '" rx="' + (rx - 7) + '" ry="' + (ry - 5) + '" fill="#dfe6f2"/>';
-    s += '<ellipse cx="' + cx + '" cy="' + (cy - 1) + '" rx="' + (rx - 1.5) + '" ry="' + (ry - 1) + '" fill="none" stroke="#fff" stroke-width="2.4" opacity=".9"/>';
-    s += '<clipPath id="' + p + 'sc"><ellipse cx="' + cx + '" cy="' + sy + '" rx="' + sax + '" ry="' + say + '"/></clipPath>';
-    s += '<ellipse cx="' + cx + '" cy="' + sy + '" rx="' + sax + '" ry="' + say + '" fill="' + bnU(p, 'sp') + '"/>';
-    s += '<g clip-path="' + bnU(p, 'sc') + '">' + inner +
-      '<ellipse cx="' + bnR(cx - sax * .35) + '" cy="' + bnR(sy - say * .25) + '" rx="' + bnR(sax * .42) + '" ry="' + bnR(say * .2) + '" fill="#fff" opacity=".2" transform="rotate(-8 ' + cx + ' ' + sy + ')"/>' +
-      '<ellipse cx="' + cx + '" cy="' + sy + '" rx="' + sax + '" ry="' + say + '" fill="none" stroke="rgba(50,15,0,.5)" stroke-width="9" filter="' + bnU(p, 'b2') + '"/>' +
-      '</g>';
-    return s;
-  }
-
-  var BN_VB = 'viewBox="0 0 560 440" preserveAspectRatio="xMidYMax meet"';
-
-  /* ---- 4. ƯU ĐÃI · VOUCHER ---- */
-  function bnCoin(p, x, y, r, rot) {
-    return bnG(x, y, rot || 0, 1,
-      '<ellipse cx="' + bnR(r * .12) + '" cy="' + bnR(r * .9) + '" rx="' + bnR(r * 1.05) + '" ry="' + bnR(r * .3) + '" fill="#000" opacity=".28" filter="' + bnU(p, 'b2') + '"/>' +
-      '<circle r="' + r + '" fill="#b7791a"/><circle r="' + bnR(r - 2.4) + '" fill="' + bnU(p, 'gd') + '"/>' +
-      '<circle r="' + bnR(r * .72) + '" fill="none" stroke="#a66d12" stroke-width="2.4" opacity=".8"/>' +
-      '<circle r="' + bnR(r * .72) + '" fill="none" stroke="#fff3b0" stroke-width="1.2" transform="translate(-1 -1)" opacity=".9"/>' +
-      '<path d="M0 ' + bnR(-r * .42) + 'L' + bnR(r * .13) + ' ' + bnR(-r * .1) + 'L' + bnR(r * .42) + ' ' + bnR(-r * .08) + 'L' + bnR(r * .2) + ' ' + bnR(r * .12) + 'L' + bnR(r * .27) + ' ' + bnR(r * .4) + 'L0 ' + bnR(r * .24) + 'L' + bnR(-r * .27) + ' ' + bnR(r * .4) + 'L' + bnR(-r * .2) + ' ' + bnR(r * .12) + 'L' + bnR(-r * .42) + ' ' + bnR(-r * .08) + 'L' + bnR(-r * .13) + ' ' + bnR(-r * .1) + 'Z" fill="#fff0a8" stroke="#a66d12" stroke-width="1.4" stroke-linejoin="round"/>' +
-      '<path d="M' + bnR(-r * .8) + ' ' + bnR(-r * .3) + 'A' + bnR(r * .86) + ' ' + bnR(r * .86) + ' 0 0 1 ' + bnR(-r * .2) + ' ' + bnR(-r * .82) + '" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".75"/>');
-  }
-  function bnLotus(p, x, y, s, c1, c2) {
-    var o = '', i, a = [-62, -34, 34, 62, -14, 14, 0], sc = [.78, .9, .9, .78, 1.02, 1.02, 1.1];
-    o += '<ellipse cx="0" cy="8" rx="64" ry="14" fill="#000" opacity=".22" filter="' + bnU(p, 'b2') + '"/>';
-    for (i = 0; i < a.length; i++) o += '<g transform="rotate(' + a[i] + ') scale(' + sc[i] + ')"><path d="M0 0C-26-16-30-64 0-96C30-64 26-16 0 0Z" fill="' + (i < 4 ? c2 : c1) + '" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/><path d="M0-10C-8-30-8-58 0-80" stroke="rgba(255,255,255,.55)" stroke-width="2" fill="none"/></g>';
-    return bnG(x, y, 0, s, o);
-  }
-  function bnArtVoucher(p) {
-    var s, i;
-    bnSeed = 41;
-    s = bnDefs(p,
-      bnRad(p + 'gd', .35, .3, .85, bnStop(0, '#fff3a6') + bnStop(.55, '#ffc928') + bnStop(1, '#e08a0c')) +
-      bnLin(p + 'tk', 0, 0, 1, 1, bnStop(0, '#fff7c9') + bnStop(.35, '#ffd84a') + bnStop(1, '#ff9d1c')) +
-      bnLin(p + 'nl', 0, 0, 1, 1, bnStop(0, '#f6e0a6') + bnStop(.55, '#e2b867') + bnStop(1, '#a9742d')));
-    /* sen phía sau */
-    s += bnLotus(p, 118, 372, 1.15, '#ff7aa8', '#ff9fc2');
-    /* nón lá */
-    s += bnG(470, 168, 14, 1,
-      '<ellipse cx="6" cy="92" rx="104" ry="20" fill="#000" opacity=".25" filter="' + bnU(p, 'bl') + '"/>' +
-      '<path d="M-104 80C-90 30-40-30 0-70C40-30 90 30 104 80C60 104-60 104-104 80Z" fill="' + bnU(p, 'nl') + '"/>' +
-      '<g stroke="#8b5a22" stroke-width="1.6" opacity=".55" fill="none"><path d="M-84 60C-40 80 40 80 84 60M-70 38C-30 54 30 54 70 38M-52 16C-20 28 20 28 52 16M-30-8C-10 0 10 0 30-8"/><path d="M0-70L-60 96M0-70L-24 100M0-70L24 100M0-70L60 96"/></g>' +
-      '<path d="M-98 82C-60 104 60 104 98 82" stroke="#e8441f" stroke-width="7" fill="none"/>' +
-      '<path d="M-60 60C-30 20-10-20 0-60" stroke="#fff" stroke-width="9" stroke-linecap="round" fill="none" opacity=".35" filter="' + bnU(p, 'b2') + '"/>');
-    /* vé voucher nghiêng */
-    var tk = 'M-176-86H176V-28A22 22 0 0 0 176 28V86H-176V28A22 22 0 0 0-176-28Z';
-    s += bnG(268, 232, -9, 1,
-      '<path d="' + tk + '" fill="#000" opacity=".3" filter="' + bnU(p, 'bl') + '" transform="translate(12 24)"/>' +
-      '<path d="' + tk + '" fill="#d9780d" transform="translate(0 7)"/>' +
-      '<path d="' + tk + '" fill="' + bnU(p, 'tk') + '"/>' +
-      '<path d="M-160-72H160V-24A12 12 0 0 0 160 24V72H-160V24A12 12 0 0 0-160-24Z" fill="none" stroke="#e8441f" stroke-width="3" stroke-dasharray="9 7" stroke-linecap="round"/>' +
-      '<path d="M104-70V70" stroke="#e8441f" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/>' +
-      '<path d="M-168-70C-110-84-30-86 60-78" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".6" filter="' + bnU(p, 'b2') + '"/>' +
-      '<text x="-8" y="16" text-anchor="middle" class="bn-vt" font-size="54" fill="#c8230e">VOUCHER</text>' +
-      '<text x="-8" y="48" text-anchor="middle" class="bn-vs" font-size="18" fill="#7a2a08">Ưu đãi mỗi ngày</text>' +
-      '<text x="-8" y="-40" text-anchor="middle" class="bn-vs" font-size="16" fill="#7a2a08">Ăn Uống Thỏa Thích</text>' +
-      '<g transform="translate(140 0)"><circle r="31" fill="#e8441f"/><circle r="26" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M0-17L5-5L18-4L8 4L11 17L0 10L-11 17L-8 4L-18-4L-5-5Z" fill="#fff0a8"/></g>');
-    /* xu vàng */
-    s += bnCoin(p, 82, 388, 36, -10) + bnCoin(p, 132, 410, 30, 6) + bnCoin(p, 462, 392, 40, 12) + bnCoin(p, 512, 360, 26, -14) + bnCoin(p, 420, 114, 28, -18);
-    for (i = 0; i < 16; i++) s += '<circle cx="' + Math.round(20 + bnRnd() * 520) + '" cy="' + Math.round(14 + bnRnd() * 150) + '" r="' + bnR(3 + bnRnd() * 4) + '" fill="' + ['#fff0a8', '#ff7aa8', '#7ee0ff', '#fff'][i % 4] + '" opacity=".9"/>';
-    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
-  }
-
-  /* ---- 1. MÃ GIẢM GIÁ ---- */
-  function bnArtCoupon(p) {
-    var s, i, x, y, inner, cx = 140, cy = 340, rx = 104, ry = 32, d = 80, star = '';
-    bnSeed = 83;
-    inner = bnStrands(cx, cy + 5, rx - 20, ry - 12, 14, 3, '#fff0cc', '#a8681f');
-    for (i = 0; i < 3; i++) inner += bnG(cx - 34 + i * 34, cy + 2 + (i % 2) * 5, i * 9 - 9, 1, '<ellipse rx="17" ry="7" fill="#8a3629"/><ellipse cx="-1" cy="-1" rx="13.5" ry="5" fill="' + bnU(p, 'bf') + '"/>');
-    inner += bnScallions(cx, cy + 5, rx - 20, ry - 12, 9);
-    for (i = 0; i < 20; i++) { var a = i * Math.PI / 10; star += (i ? 'L' : 'M') + bnR(Math.cos(a) * (i % 2 ? 56 : 70)) + ' ' + bnR(Math.sin(a) * (i % 2 ? 56 : 70)); }
-    s = bnDefs(p, bnRad(p + 'sp', .4, .35, .8, bnStop(0, '#fbd27a') + bnStop(.6, '#e79b3d') + bnStop(1, '#b8651c')) +
-      bnLin(p + 'tk', 0, 0, 1, 1, bnStop(0, '#ffffff') + bnStop(.55, '#fff3dc') + bnStop(1, '#ffd9a6')) +
-      bnLin(p + 'bg', 0, 0, 1, 1, bnStop(0, '#ff6a3d') + bnStop(1, '#c4160f')) +
-      bnRad(p + 'gd', .35, .3, .85, bnStop(0, '#fff3a6') + bnStop(.55, '#ffc928') + bnStop(1, '#e08a0c')));
-    var tk = 'M-176-86H176V-28A22 22 0 0 0 176 28V86H-176V28A22 22 0 0 0-176-28Z';
-    s += bnG(292, 178, -7, 1,
-      '<path d="' + tk + '" fill="#000" opacity=".32" filter="' + bnU(p, 'bl') + '" transform="translate(12 24)"/>' +
-      '<path d="' + tk + '" fill="#d98f6a" transform="translate(0 7)"/>' +
-      '<path d="' + tk + '" fill="' + bnU(p, 'tk') + '"/>' +
-      '<path d="M-176-86H176V-52H-176Z" fill="' + bnU(p, 'bg') + '"/><path d="M-176-52H176" stroke="#fff" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".9"/>' +
-      '<path d="M-160-72H160V-24A12 12 0 0 0 160 24V72H-160V24A12 12 0 0 0-160-24Z" fill="none" stroke="#e8441f" stroke-width="2" stroke-dasharray="9 7" stroke-linecap="round" opacity=".55"/>' +
-      '<path d="M-168-78C-110-90-30-92 60-84" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".6" filter="' + bnU(p, 'b2') + '"/>' +
-      '<text x="0" y="-60" text-anchor="middle" class="bn-vs" font-size="17" fill="#fff">MÃ GIẢM GIÁ</text>' +
-      '<text x="0" y="16" text-anchor="middle" class="bn-vt" font-size="64" fill="#c8230e">GIẢM 15%</text>' +
-      '<rect x="-70" y="30" width="140" height="36" rx="10" fill="#fff" stroke="#e8441f" stroke-width="2.4" stroke-dasharray="7 5"/>' +
-      '<text x="0" y="56" text-anchor="middle" class="bn-vs" font-size="23" fill="#7a2a08" letter-spacing="4">AUT15</text>');
-    /* huy hiệu hình sao răng cưa */
-    s += bnG(470, 108, 8, 1,
-      '<circle cy="16" r="64" fill="#000" opacity=".28" filter="' + bnU(p, 'bl') + '"/>' +
-      '<path d="' + star + 'Z" fill="#a8180c" transform="translate(0 6)"/><path d="' + star + 'Z" fill="' + bnU(p, 'gd') + '"/>' +
-      '<circle r="46" fill="#e8441f"/><circle r="46" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".9"/>' +
-      '<text y="9" text-anchor="middle" class="bn-vt" font-size="30" fill="#fff">-15%</text>' +
-      '<path d="M-52-12A52 52 0 0 1-16-50" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".6"/>');
-    s += bnBowl(p, { cx: cx, cy: cy, rx: rx, ry: ry, d: d, band: '#e0261a' }, inner);
-    s += bnChop(p, 200, 330, 330, 262, 11);
-    s += bnLeaf(p, 238, 360, -12, .7) + bnLeaf(p, 252, 372, 20, .62) + bnLime(p, 380, 390, -6, 1.1) + bnChili(420, 410, 6, 1.0) + bnLeaf(p, 330, 350, -48, .62);
-    s += bnCoin(p, 480, 340, 32, 10) + bnCoin(p, 524, 392, 24, -12);
-    for (i = 0; i < 14; i++) { x = Math.round(14 + bnRnd() * 530); y = Math.round(14 + bnRnd() * 120); s += '<circle cx="' + x + '" cy="' + y + '" r="' + bnR(3 + bnRnd() * 3.4) + '" fill="' + ['#fff0a8', '#ffd0b0', '#fff', '#ffe27a'][i % 4] + '" opacity=".9"/>'; }
-    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
-  }
-
-  /* ---- 3. FREE SHIP TOÀN QUỐC ---- */
-  function bnWheel(p, x, y, r) {
-    var sp = '', i;
-    for (i = 0; i < 5; i++) sp += '<path d="M0 0L' + bnR(Math.cos(i * 1.2566) * r * .6) + ' ' + bnR(Math.sin(i * 1.2566) * r * .6) + '" stroke="#7d8697" stroke-width="3.6" stroke-linecap="round"/>';
-    return bnG(x, y, 0, 1,
-      '<circle r="' + r + '" fill="#17171e"/><circle r="' + bnR(r * .93) + '" fill="none" stroke="#2e2e38" stroke-width="3" stroke-dasharray="6 5"/>' +
-      '<circle r="' + bnR(r * .68) + '" fill="' + bnU(p, 'rm') + '"/><circle r="' + bnR(r * .56) + '" fill="#2b303c"/>' + sp +
-      '<circle r="' + bnR(r * .2) + '" fill="#b9c0cf"/><circle r="' + bnR(r * .09) + '" fill="#4a5160"/>' +
-      '<path d="M' + bnR(-r * .78) + ' ' + bnR(-r * .5) + 'A' + bnR(r * .92) + ' ' + bnR(r * .92) + ' 0 0 1 ' + bnR(-r * .1) + ' ' + bnR(-r * .92) + '" stroke="#fff" stroke-width="3.4" stroke-linecap="round" fill="none" opacity=".28"/>');
-  }
-  function bnPin(x, y, s, c) {
-    return bnG(x, y, 0, s, '<ellipse cx="0" cy="3" rx="13" ry="4.4" fill="#000" opacity=".25"/><path d="M0 0C-18-22-22-40 0-50C22-40 18-22 0 0Z" fill="' + c + '"/><circle cy="-32" r="8" fill="#fff"/><path d="M-9-42C-6-47 0-48 4-47" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none" opacity=".7"/>');
-  }
-  function bnArtShip(p) {
-    var s, i;
-    s = bnDefs(p,
-      bnLin(p + 'bd', 0, 0, 0, 1, bnStop(0, '#ff7a4a') + bnStop(.55, '#f23a22') + bnStop(1, '#b3180e')) +
-      bnLin(p + 'bx', 0, 0, 0, 1, bnStop(0, '#ffe56a') + bnStop(1, '#ffb01c')) +
-      bnLin(p + 'st', 0, 0, 0, 1, bnStop(0, '#454552') + bnStop(1, '#17171e')) +
-      bnRad(p + 'rm', .35, .3, .9, bnStop(0, '#ffffff') + bnStop(.6, '#c4ccdb') + bnStop(1, '#8a93a4')) +
-      bnLin(p + 'bm', 0, 0, 1, 0, bnStop(0, '#fff6b8', .75) + bnStop(1, '#fff6b8', 0)));
-    /* đường đi + ghim vị trí khắp cả nước */
-    s += '<path d="M70 92C150 40 240 40 306 56S430 100 492 70" stroke="#fff" stroke-width="4" stroke-dasharray="2 11" stroke-linecap="round" fill="none" opacity=".85"/>';
-    s += bnPin(70, 98, .85, '#ff4d3a') + bnPin(306, 66, 1, '#ffd23f') + bnPin(492, 80, .85, '#ff4d3a');
-    /* chùm sáng đèn pha */
-    s += '<path d="M452 200L574 146V274Z" fill="' + bnU(p, 'bm') + '"/>';
-    /* bóng đổ + vạch tốc độ */
-    s += '<ellipse cx="300" cy="396" rx="240" ry="20" fill="#000" opacity=".34" filter="' + bnU(p, 'bl') + '"/>';
-    s += '<g stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55"><path d="M8 262H52M0 290H66M14 318H48"/></g>';
-    /* ống xả + bánh sau */
-    s += '<path d="M104 338L58 356" stroke="#6d7586" stroke-width="12" stroke-linecap="round"/><path d="M100 334L62 350" stroke="#c4ccdb" stroke-width="4" stroke-linecap="round"/>';
-    s += bnWheel(p, 150, 340, 54);
-    /* thùng giao hàng */
-    s += bnG(0, 0, 0, 1,
-      '<path d="M70 228V122L252 122V228Z" fill="' + bnU(p, 'bx') + '"/>' +
-      '<path d="M70 122L90 100H272L252 122Z" fill="#fff0a0"/>' +
-      '<path d="M252 122L272 100V206L252 228Z" fill="#d98e0a"/>' +
-      '<path d="M70 142H252" stroke="#c98206" stroke-width="3"/>' +
-      '<rect x="70" y="160" width="182" height="44" fill="#e8301e"/><path d="M70 160H252M70 204H252" stroke="#fff" stroke-width="2.4" stroke-dasharray="2 7" stroke-linecap="round" opacity=".85"/>' +
-      '<text x="161" y="194" text-anchor="middle" class="bn-vt" font-size="34" fill="#fff" letter-spacing="1.5">FREESHIP</text>' +
-      '<path d="M82 132H226" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55" filter="' + bnU(p, 'b2') + '"/>' +
-      '<rect x="254" y="148" width="10" height="26" rx="4" fill="#9a6206" opacity=".8"/>');
-    /* thân xe, yên, sàn để chân */
-    s += '<path d="M96 322C90 266 126 244 186 240H322C346 240 354 262 348 286L338 324L300 332H210C200 302 160 296 146 326Z" fill="' + bnU(p, 'bd') + '"/>';
-    s += '<path d="M112 296C124 262 156 252 196 252" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".4" filter="' + bnU(p, 'b2') + '"/>';
-    s += '<rect x="142" y="212" width="196" height="34" rx="17" fill="' + bnU(p, 'st') + '"/><path d="M160 220H318" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".3"/>';
-    s += '<path d="M330 324H396V344H336Z" fill="#2b2b35"/>';
-    /* bánh trước + chắn bùn + cổ xe */
-    s += bnWheel(p, 436, 340, 54);
-    s += '<path d="M424 204L438 340" stroke="#2b2b35" stroke-width="12" stroke-linecap="round"/><path d="M422 210L434 330" stroke="#8a93a4" stroke-width="3" stroke-linecap="round" opacity=".7"/>';
-    s += '<path d="M372 332C362 270 376 208 396 166L430 158C426 220 428 280 436 332Z" fill="' + bnU(p, 'bd') + '"/>';
-    s += '<path d="M384 300C380 250 390 206 404 176" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".4" filter="' + bnU(p, 'b2') + '"/>';
-    s += '<path d="M384 318C392 268 450 262 490 304L482 318C448 290 410 296 400 330Z" fill="' + bnU(p, 'bd') + '"/>';
-    /* ghi đông, gương, đèn pha */
-    s += '<path d="M392 160L446 148" stroke="#23232b" stroke-width="9" stroke-linecap="round"/><circle cx="448" cy="148" r="7" fill="#17171e"/>';
-    s += '<path d="M408 154L400 122" stroke="#23232b" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="398" cy="116" rx="11" ry="8" fill="#2d333f" stroke="#c4ccdb" stroke-width="2"/>';
-    s += '<ellipse cx="436" cy="196" rx="24" ry="24" fill="#fff6b8" opacity=".7" filter="' + bnU(p, 'b2') + '"/><ellipse cx="434" cy="196" rx="13" ry="17" fill="#fff9d6" stroke="#c4ccdb" stroke-width="3"/>';
-    /* sao vàng nền đỏ (lá cờ) trên thùng xe */
-    s += bnG(58, 168, 0, 1, '<circle r="28" fill="#d8261b" stroke="#fff" stroke-width="3"/><path d="M0-17L4.8-5.6L17-5.4L7.2 2L10.6 14L0 7L-10.6 14L-7.2 2L-17-5.4L-4.8-5.6Z" fill="#ffe347"/>');
-    return '<svg class="bn-art" ' + BN_VB + ' aria-hidden="true" focusable="false">' + s + '</svg>';
-  }
-
-  /* ---- hoa văn Việt: gạch bông · trống đồng · sen (rất nhạt, nằm dưới chữ) ---- */
-  function bnPatTile(p) {
-    return '<svg class="bn-pat" width="100%" height="100%" aria-hidden="true" focusable="false"><defs><pattern id="' + p + 'gb" width="76" height="76" patternUnits="userSpaceOnUse">' +
-      '<g fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="38" cy="38" r="7"/>' +
-      '<path id="' + p + 'pt" d="M38 29C28 21 28 8 38 1C48 8 48 21 38 29Z"/><use href="#' + p + 'pt" transform="rotate(90 38 38)"/><use href="#' + p + 'pt" transform="rotate(180 38 38)"/><use href="#' + p + 'pt" transform="rotate(270 38 38)"/>' +
-      '<path d="M38 14L62 38L38 62L14 38Z" opacity=".8"/><path d="M0 14A14 14 0 0 0 14 0M76 14A14 14 0 0 1 62 0M0 62A14 14 0 0 1 14 76M76 62A14 14 0 0 0 62 76"/></g></pattern></defs>' +
-      '<rect width="100%" height="100%" fill="url(#' + p + 'gb)"/></svg>';
-  }
-  function bnPatDrum() {
-    var star = '', i, a, r;
-    for (i = 0; i < 28; i++) {
-      a = i * Math.PI / 14 - Math.PI / 2; r = i % 2 ? 22 : 56;
-      star += (i ? 'L' : 'M') + bnR(Math.cos(a) * r) + ' ' + bnR(Math.sin(a) * r);
-    }
-    return '<svg class="bn-pat bn-drum" viewBox="-200 -200 400 400" aria-hidden="true" focusable="false"><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">' +
-      '<circle r="192" stroke-width="3"/><circle r="176" stroke-width="12" stroke-dasharray="3 9"/><circle r="156" stroke-width="2"/>' +
-      '<circle r="138" stroke-width="18" stroke-dasharray="16 9"/><circle r="118" stroke-width="2"/><circle r="104" stroke-width="10" stroke-dasharray="1 10"/>' +
-      '<circle r="86" stroke-width="2"/><circle r="72" stroke-width="2"/><path d="' + star + 'Z" stroke-width="3"/><circle r="12" stroke-width="3"/></g></svg>';
-  }
-  function bnPatLotus() {
-    var o = '', a = [-64, -34, -8, 20, 48], i;
-    for (i = 0; i < a.length; i++) o += '<path transform="rotate(' + a[i] + ')" d="M0 0C-24-14-28-60 0-92C28-60 24-14 0 0Z"/>';
-    return '<svg class="bn-pat bn-lotus" viewBox="-110 -110 220 150" aria-hidden="true" focusable="false"><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + o +
-      '<path d="M-96 18C-60 30 60 30 96 18M-70 32C-40 42 40 42 70 32"/></g></svg>';
-  }
-
-  /* ---- DỮ LIỆU CÁC BANNER (sửa chữ ở đây) ----
-     ic: biểu tượng ở thẻ nhỏ · code: mã giảm có nút Sao chép · cta: nút bấm (bỏ trống nếu không cần nhấn) · note: dòng thông tin thay cho nút */
-  var BANNERS = [
-    { id: 'cpn', art: bnArtCoupon, pat: 'tile', ic: 'receipt', code: COUPON_CODE, c1: '#c4160f', c2: '#ff7a2b', glow: '#ffe08a', fg: '#ffffff', btn: '#ffffff', btnFg: '#a8200c',
-      tag: 'Mã giảm giá', title: 'Giảm 15% Mọi Món', sub: 'Sao chép mã, dán ở bước Thanh toán để giảm 15% tổng tiền món (tối đa 15.000₫ mỗi đơn).', cta: 'Sao chép mã' },
-    { id: 'vch', art: bnArtVoucher, pat: 'drum', ic: 'coin', voucher: true, c1: '#0a56cc', c2: '#1fb0ff', glow: '#c2f2ff', fg: '#ffffff', btn: '#ffd84a', btnFg: '#2b1a00',
-      tag: 'Voucher mỗi ngày', title: 'Voucher Thưởng Xu', sub: 'Mỗi ngày có voucher mới. Nhận miễn phí để đổi lấy xu và XP, lên cấp nhanh hơn.', cta: 'Săn voucher ngay', extra: 'Miễn phí mỗi ngày' },
-    { id: 'shp', art: bnArtShip, pat: 'lotus', ic: 'truck', c1: '#06683f', c2: '#20bf74', glow: '#d9ffb0', fg: '#ffffff',
-      tag: 'Tự động áp dụng', title: 'Free Ship Toàn Quốc', sub: 'Giao hàng miễn phí mọi đơn, mọi tỉnh thành. Không cần mã, không cần nhấn gì cả.', note: 'Đã áp dụng cho mọi đơn hàng' }
-  ];
-
-  /* ---- HTML của banner ---- */
-  var BN_MS = 4500;
-  var bn = null;
-  function bnSlideHtml(b, i, clone) {
-    var p = 'b' + (clone ? 'c' : 'r') + i, n = BANNERS.length, tab = clone ? ' tabindex="-1"' : '', act = '';
-    var pat = b.pat === 'tile' ? bnPatTile(p) : (b.pat === 'drum' ? bnPatDrum() : bnPatLotus());
-    if (b.code) {
-      act = '<button type="button" class="bn-cta bn-code" data-act="bn-copy" data-code="' + esc(b.code) + '" aria-label="' + esc(b.cta) + ' ' + esc(b.code) + '"' + tab + '><span class="bn-code-v">' + esc(b.code) + '</span>' +
-        '<span class="bn-code-b">' + icSz('copy', '', 2.2, 18) + '<span class="bn-code-t">' + esc(b.cta) + '</span></span></button>';
-    } else if (b.cta) {
-      act = '<button type="button" class="bn-cta" ' + (b.voucher ? 'data-act="vouchers"' : 'data-act="go" data-go="' + esc(b.to) + '"') + tab + '><span>' + esc(b.cta) + '</span>' + (b.voucher ? dotHtml('vouchers', 'rd-i rd-b') : '') + ic('chevR') + '</button>';
-    } else if (b.note) {
-      act = '<span class="bn-note">' + icSz('okc', '', 2.2, 22) + '<span>' + esc(b.note) + '</span></span>';
-    }
-    return '<div class="bn-slide pat-' + b.pat + (clone ? ' is-clone' : '') + '" role="group" aria-roledescription="slide" aria-label="' + (i + 1) + ' / ' + n + ': ' + esc(b.title) + '"' + (clone ? ' aria-hidden="true"' : '') +
-      ' style="--c1:' + b.c1 + ';--c2:' + b.c2 + ';--glow:' + b.glow + ';--fg:' + b.fg + ';--cb:' + (b.btn || '#fff') + ';--cf:' + (b.btnFg || '#111') + '">' +
-      pat +
-      '<div class="bn-copy"><span class="bn-tag">' + ic(b.ic || 'pin') + '<span>' + esc(b.tag) + '</span></span>' +
-      '<h2 class="bn-title">' + esc(b.title) + '</h2><p class="bn-sub">' + esc(b.sub) + '</p>' +
-      (act || b.extra ? '<div class="bn-act">' + act + (b.extra ? '<span class="bn-from">' + esc(b.extra) + '</span>' : '') + '</div>' : '') + '</div>' +
-      '<div class="bn-pic">' + b.art(p) + '</div></div>';
-  }
-  function bannerHtml() {
-    var n = BANNERS.length, i, s = '', dots = '', paused = !!ui.bnPaused, cur = clamp(ui.bn || 0, 0, n - 1);
-    s += bnSlideHtml(BANNERS[n - 1], n - 1, true);
-    for (i = 0; i < n; i++) {
-      s += bnSlideHtml(BANNERS[i], i, false);
-      dots += '<button type="button" class="bn-dot' + (i === cur ? ' on' : '') + '" data-act="bn-dot" data-i="' + i + '" aria-label="Xem banner ' + (i + 1) + ': ' + esc(BANNERS[i].title) + '"' + (i === cur ? ' aria-current="true"' : '') + '><i></i></button>';
-    }
-    s += bnSlideHtml(BANNERS[0], 0, true);
-    return '<section class="bn" id="bn" aria-roledescription="carousel" aria-label="Banner quảng cáo ẩm thực Việt Nam">' +
-      '<div class="bn-view" id="bn-view"><div class="bn-track" id="bn-track" aria-live="off">' + s + '</div>' +
-      '<button type="button" class="bn-arrow bn-prev" data-act="bn-prev" aria-label="Banner trước">' + ic('chevL', '', 2.6) + '</button>' +
-      '<button type="button" class="bn-arrow bn-next" data-act="bn-next" aria-label="Banner sau">' + ic('chevR', '', 2.6) + '</button></div>' +
-      '<div class="bn-bar"><div class="bn-dots" role="group" aria-label="Chọn banner">' + dots + '</div>' +
-      '<button type="button" class="bn-pause" data-act="bn-toggle" aria-pressed="' + paused + '" aria-label="' + (paused ? 'Bật tự động chuyển banner' : 'Tạm dừng tự động chuyển banner') + '">' + ic(paused ? 'play' : 'pause', '', 2.4) + '</button></div></section>';
-  }
-
-  /* ---- ĐIỀU KHIỂN SLIDER ---- */
-  function bnIdx() { return ((bn.pos - 1) % bn.n + bn.n) % bn.n; }
-  function bnApply(animate, dx) {
-    var t = bn.track;
-    t.style.transition = (animate && !reduceMotion) ? 'transform .62s cubic-bezier(.22,.8,.22,1)' : 'none';
-    t.style.transform = 'translate3d(' + (dx ? 'calc(' + (-bn.pos * 100) + '% + ' + dx + 'px)' : (-bn.pos * 100) + '%') + ',0,0)';
-  }
-  function bnCur() {
-    var n = bn.n, p = bn.pos, twin = p === 0 ? n : (p === n + 1 ? 1 : (p === 1 ? n + 1 : (p === n ? 0 : -1)));
-    bn.slides.forEach(function (s, k) { s.classList.toggle('on', k === p || k === twin); });
-  }
-  function bnMark() {
-    bn.slides.forEach(function (s, k) {
-      var on = k === bn.pos;
-      if (on) s.removeAttribute('inert'); else s.setAttribute('inert', '');
-      $$('button', s).forEach(function (b) { if (on) b.removeAttribute('tabindex'); else b.setAttribute('tabindex', '-1'); });
-    });
-  }
-  function bnDots() {
-    var i = bnIdx();
-    bn.dots.forEach(function (d, k) {
-      d.classList.toggle('on', k === i);
-      if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
-      d.style.setProperty('--p', '0');
-    });
-    ui.bn = i; bn.shown = -1;
-  }
-  function bnSettle() {
-    if (!bn) return;
-    if (bn.busy) { clearTimeout(bn.busy); bn.busy = 0; }
-    if (bn.pos <= 0) bn.pos = bn.n; else if (bn.pos >= bn.n + 1) bn.pos = 1;
-    bnApply(false); bnCur(); bnMark(); bnDots();
-  }
-  function bnGoto(pos, user) {
-    if (!bn) return;
-    if (bn.busy) bnSettle();
-    bn.pos = pos; bn.el = 0;
-    bn.root.classList.add('live');
-    bnCur(); bnApply(true); bnDots();
-    if (user) bn.touched = true;
-    if (reduceMotion) bnSettle();
-    else bn.busy = setTimeout(bnSettle, 680);
-  }
-  function bnStep(dir, user) {
-    if (!bn) return;
-    if (bn.busy) bnSettle();            /* thu về vị trí thật trước, rồi mới cộng bước: bấm nhanh không bị lệch */
-    bnGoto(bn.pos + dir, user);
-  }
-  function bnRunning() { return bn && !bn.user && !bn.hover && !bn.focusIn && !bn.drag && !bn.busy && bn.vis && !document.hidden; }
-  function bnLoop(t) {
-    if (!bn) return;
-    bn.raf = requestAnimationFrame(bnLoop);
-    var dt = bn.last ? Math.min(t - bn.last, 120) : 0, a = bn.dots[bnIdx()], v;
-    bn.last = t;
-    if (bnRunning()) {
-      bn.el += dt;
-      if (bn.el >= BN_MS) { bn.el = 0; bnStep(1, false); return; }
-    }
-    v = bn.user ? 0 : bn.el / BN_MS;
-    if (a && Math.abs(v - bn.shown) > .004) { bn.shown = v; a.style.setProperty('--p', v.toFixed(3)); }
-  }
-  function bnLive() { if (bn) bn.track.setAttribute('aria-live', (bn.user || bn.hover || bn.focusIn || bn.touched) ? 'polite' : 'off'); }
-  function bnToggle() {
-    if (!bn) return;
-    bn.user = !bn.user; ui.bnPaused = bn.user;
-    var b = $('.bn-pause', bn.root);
-    b.setAttribute('aria-pressed', String(bn.user));
-    b.setAttribute('aria-label', bn.user ? 'Bật tự động chuyển banner' : 'Tạm dừng tự động chuyển banner');
-    b.innerHTML = ic(bn.user ? 'play' : 'pause', '', 2.4);
-    bn.root.classList.toggle('is-paused', bn.user);
-    bnLive();
-  }
-  function bnInit() {
-    bnDestroy();
-    var root = $('#bn');
-    if (!root) return;
-    var view = $('#bn-view', root), n = BANNERS.length;
-    bn = { root: root, view: view, track: $('#bn-track', root), slides: $$('.bn-slide', root), dots: $$('.bn-dot', root), n: n,
-      pos: clamp(ui.bn || 0, 0, n - 1) + 1, el: 0, shown: -1, last: 0, raf: 0, busy: 0, hover: false, focusIn: false, user: !!ui.bnPaused, vis: true, drag: null, dragged: false, touched: false, io: null };
-    root.classList.toggle('is-paused', bn.user);
-    bnApply(false); bnCur(); bnMark(); bnDots();
-
-    view.addEventListener('pointerdown', function (e) {
-      if (!bn || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.bn-arrow')) return;
-      bn.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, dx: 0, on: false, type: e.pointerType };
-    });
-    view.addEventListener('pointermove', function (e) {
-      var d = bn && bn.drag, dx, dy;
-      if (!d || e.pointerId !== d.id) return;
-      dx = e.clientX - d.x0; dy = e.clientY - d.y0;
-      if (!d.on) {
-        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { bn.drag = null; return; }
-        if (Math.abs(dx) < 7) return;
-        d.on = true;
-        if (bn.busy) bnSettle();
-        try { view.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
-        view.classList.add('is-drag');
-      }
-      d.dx = dx; bnApply(false, dx);
-    });
-    function endDrag(e, cancel) {
-      var d = bn && bn.drag, w, v;
-      if (!d || e.pointerId !== d.id) return;
-      bn.drag = null;
-      if (!d.on) return;
-      view.classList.remove('is-drag');
-      try { view.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
-      bn.dragged = true;
-      setTimeout(function () { if (bn) bn.dragged = false; }, 60);
-      w = view.clientWidth || 1; v = d.dx / Math.max(1, e.timeStamp - d.t0);
-      if (!cancel && (Math.abs(d.dx) > Math.max(44, w * .16) || (Math.abs(v) > .4 && Math.abs(d.dx) > 24))) bnGoto(bn.pos + (d.dx < 0 ? 1 : -1), true);
-      else { bn.el = 0; bnApply(true); }
-    }
-    view.addEventListener('pointerup', function (e) { endDrag(e, false); });
-    view.addEventListener('pointercancel', function (e) { endDrag(e, true); });
-    view.addEventListener('click', function (e) { if (bn && bn.dragged) { e.preventDefault(); e.stopPropagation(); bn.dragged = false; } }, true);
-    view.addEventListener('dragstart', function (e) { e.preventDefault(); });
-    view.addEventListener('scroll', function () { view.scrollLeft = 0; });
-    root.addEventListener('pointerenter', function (e) { if (bn && e.pointerType === 'mouse') { bn.hover = true; root.classList.add('is-hover'); bnLive(); } });
-    root.addEventListener('pointerleave', function (e) { if (bn && e.pointerType === 'mouse') { bn.hover = false; root.classList.remove('is-hover'); bnLive(); } });
-    root.addEventListener('focusin', function (e) { var k = false; try { k = e.target.matches(':focus-visible'); } catch (x) { k = false; } if (bn && k) { bn.focusIn = true; bnLive(); } });
-    root.addEventListener('focusout', function () { if (bn) { bn.focusIn = false; bnLive(); } });
-    root.addEventListener('keydown', function (e) {
-      if (!bn || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); bnStep(-1, true); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); bnStep(1, true); }
-    });
-    if (window.IntersectionObserver) {
-      bn.io = new IntersectionObserver(function (es) { if (bn) bn.vis = es[es.length - 1].isIntersecting; }, { threshold: .2 });
-      bn.io.observe(root);
-    }
-    bn.raf = requestAnimationFrame(bnLoop);
-  }
-  function bnDestroy() {
-    if (!bn) return;
-    cancelAnimationFrame(bn.raf);
-    if (bn.busy) clearTimeout(bn.busy);
-    if (bn.io) { try { bn.io.disconnect(); } catch (e) { /* bỏ qua */ } }
-    bn = null;
-  }
-
-  /* ---- VOUCHER NGÀY (nút "Săn voucher ngay"): mỗi ngày nhận 1 lần mỗi voucher, thưởng xu + XP ---- */
-  var VCH = [
-    { id: 'v1', e: '🥢', name: 'Voucher Khai Vị', desc: 'Khởi động bụng đói', xp: 5, coins: 20 },
-    { id: 'v2', e: '🍜', name: 'Voucher Thực Khách', desc: 'Dành cho người sành ăn', xp: 10, coins: 35 },
-    { id: 'v3', e: '🎁', name: 'Voucher Đại Tiệc', desc: 'Phần quà lớn của ngày', xp: 20, coins: 60 }
-  ];
-  var VCH_BY = {};
-  VCH.forEach(function (v) { VCH_BY[v.id] = v; });
-  function vchGot() { var v = S.game.vch; return (v && v.date === dkey(Date.now())) ? v.got : {}; }
-  function vchHtml() {
-    var got = vchGot(), left = VCH.filter(function (v) { return !got[v.id]; }).length;
-    return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng">' + ic('x') + '</button>' +
-      '<h2>' + ic('coin') + ' Voucher hôm nay</h2>' +
-      '<p class="vch-note">' + (left ? 'Nhận miễn phí để cộng xu và XP. Còn <b>' + left + '</b> voucher chưa nhận.' : 'Bạn đã nhận hết voucher hôm nay. Mai có voucher mới nhé!') + '</p>' +
-      '<div class="vch-list">' + VCH.map(function (v) {
-        var on = !!got[v.id];
-        return '<div class="vch' + (on ? ' is-got' : '') + '"><span class="vch-e" aria-hidden="true">' + v.e + '</span>' +
-          '<span class="vch-t"><b>' + esc(v.name) + '</b><small>' + esc(v.desc) + '</small><span class="vch-rw">' + rwHtml(v.xp, v.coins) + '</span></span>' +
-          '<button type="button" class="btn btn-sm ' + (on ? 'btn-green' : 'btn-pink') + '" data-act="vch-get" data-id="' + v.id + '"' + (on ? ' disabled' : '') + '>' + (on ? ic('check') + '<span>Đã nhận</span>' : '<span>Nhận</span>') + '</button></div>';
-      }).join('') + '</div>';
-  }
-  function openVouchers() { openModal(vchHtml(), function () { setTimeout(pumpModals, 320); }); }
-  function claimVoucher(id) {
-    var v = VCH_BY[id], g = S.game, today = dkey(Date.now()), m = $('#modal-root .modal');
-    if (!v) return;
-    if (!g.vch || g.vch.date !== today) g.vch = { date: today, got: {} };
-    if (g.vch.got[id]) { toast('Voucher này bạn đã nhận hôm nay', 'warn'); return; }
-    g.vch.got[id] = 1;
-    addXp(v.xp, v.coins);
-    afterGain();
-    sfx('coin'); confetti();
-    toast('Đã nhận ' + v.name + ': +' + v.coins + ' xu, +' + v.xp + ' XP');
-    if (m) { m.innerHTML = vchHtml(); var x = $('.x', m); if (x) x.focus(); }
-  }
-
-  /* ==========================================================================
-     16f2. CHẤM ĐỎ THÔNG BÁO (đơn hàng · nhiệm vụ · voucher · Shipper mới · chuỗi ngày)
+     16f2. CHẤM ĐỎ THÔNG BÁO (đơn hàng · nhiệm vụ · Shipper mới · chuỗi ngày)
            Chấm tự bật khi có việc cần xem/nhận và tự tắt khi bạn đã xem hoặc đã nhận.
      ========================================================================== */
   var DOT_TXT = {
@@ -4047,22 +3494,20 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     profile: 'Có nhiệm vụ mới hoặc nhiệm vụ chờ nhận thưởng',
     tasks: 'Có nhiệm vụ chờ nhận thưởng',
     shipper: 'Có Shipper mới chưa xem',
-    'st-order': 'Chuỗi đặt đơn sắp đứt, hãy đặt đơn hôm nay',
-    vouchers: 'Có voucher hôm nay chưa nhận'
+    'st-order': 'Chuỗi đặt đơn sắp đứt, hãy đặt đơn hôm nay'
   };
   function dotState() {
     var now = Date.now(), g = S.game, today = dkey(now), sn = S.seen, c = {}, run = 0, fresh = 0, ready = 0, nsh = 0;
     S.orders.forEach(function (o) { if (!isDone(o, now)) run++; else if (!sn.o[o.id]) fresh++; });
     if (g.tasks.date === today) g.tasks.list.forEach(function (it) { var t = TASK_BY[it.id]; if (t && !it.c && it.p >= t.goal) ready++; });
     Object.keys(g.owned).forEach(function (k) { if (!sn.sh[k]) nsh++; });
-    var od = streakInfo('order'), got = vchGot();
+    var od = streakInfo('order');
     c.orders = run + fresh;
     c['o-new'] = fresh;
     c.tasks = ready;
     c.profile = ready + (sn.t === today ? 0 : 1);
     c.shipper = nsh;
     c['st-order'] = (od.cur > 0 && !od.today) ? 1 : 0;
-    c.vouchers = VCH.filter(function (v) { return !got[v.id]; }).length;
     return c;
   }
   /* ô chấm đỏ: luôn có sẵn trong HTML, chỉ ẩn/hiện (cls: rd-a = góc ngoài · rd-i = nằm trong dòng) */
@@ -4092,7 +3537,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         el.hidden = true; el.removeAttribute('role'); el.removeAttribute('aria-label');
       }
     });
-    setAppBadge(c.orders + c.tasks + c.vouchers);
+    setAppBadge(c.orders + c.tasks);
   }
   /* đánh dấu "đã xem" đúng những gì đang hiện trên màn hình (không tính khi tab đang ẩn) */
   function autoSee() {
@@ -4241,14 +3686,13 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           '<b>Nhóm món</b>: thanh nhóm món nằm phía trên danh sách món, vuốt ngang sang trái hoặc phải để xem hết (máy tính: kéo chuột hoặc bấm mũi tên hai đầu). Có nút <b>All</b> (tất cả món) và 11 nhóm như Món phở và món nước, Món cơm và xôi, Món bánh mì và bánh Việt Nam…; mỗi nút có Emoji và số món. Bấm vào nhóm nào thì nút đó tự đổi màu và các món của nhóm hiện ngay bên dưới, không chuyển sang trang khác; tiêu đề chữ lớn đổi theo tên nhóm kèm số món. Nhóm chưa có món sẽ hiện 0. Bấm <b>All</b> để xem lại tất cả, các món được xếp theo từng nhóm.',
           '<b>Sắp xếp</b>: theo giá Cao đến Thấp hoặc Thấp đến Cao. Bấm lại mục đang chọn để bỏ sắp xếp.',
           '<b>Chi tiết món</b>: chọn Gia vị và Ăn kèm (chọn được nhiều), chọn Kích thước Nhỏ (S), Vừa (M) hoặc Lớn (L) nếu món có cỡ (mặc định Vừa (M)), chỉnh số lượng rồi bấm Thêm vào giỏ hàng hoặc Mua ngay. Cùng một món nhưng khác kích thước sẽ nằm ở hai dòng riêng trong giỏ. Dưới tên món có ngôi sao điểm đánh giá kèm số lượt đánh giá (ví dụ 5,2K+) và chữ Free ship.',
-          '<b>Yêu thích</b>: nút trái tim màu trắng ở góc phải trên ảnh món. Bấm vào thì nút chuyển sang màu đỏ (đã yêu thích), bấm lại để bỏ. Món yêu thích được lưu trên máy của bạn.',
+          '<b>Yêu thích / Đã lưu</b>: trái tim 🤍 (không khung) ở góc phải trên ảnh món. Bấm vào thì chuyển thành ❤️ và món tự vào mục <b>Đã lưu</b> ngay trên thanh nhóm món ở Trang chủ (không phải chuyển trang). Bấm <b>Đã lưu</b> để xem các món đã lưu, bấm lại trái tim để bỏ. Ở trang chi tiết món, nút <b>Yêu thích</b> đổi thành <b>Đã lưu</b> khi đã bấm. Món đã lưu được giữ trên máy của bạn.',
           '<b>ADD +</b> trên thẻ món mở khung thêm nhanh: chọn gia vị, ăn kèm, kích thước, số lượng rồi bấm Thêm vào giỏ hàng.',
           '<b>Xem gần đây</b>: nằm ở cuối Trang chủ, liệt kê các món bạn vừa mở.'
         ]) },
         { id: 'pay', h: 'Giỏ hàng và Thanh toán', b: dUl([
           '<b>Giỏ hàng</b>: bấm + hoặc − để đổi số lượng. Khi món chỉ còn 1, bấm − thì món tự động bị xóa khỏi giỏ. Bấm Mua hàng để thanh toán toàn bộ món trong giỏ.',
-          '<b>Mã giảm giá</b>: bấm Sao chép mã ở banner “Giảm 15% Mọi Món” trên Trang chủ (mã <b>AUT15</b>), dán vào thẻ Mã giảm giá ở bước Thanh toán rồi bấm Áp dụng. Mã giảm 15% tiền món, tối đa ₫15.000 mỗi đơn. Bấm dấu × để gỡ mã.',
-          '<b>Free Ship</b>: phí giao hàng luôn miễn phí cho mọi đơn, không cần nhập mã.',
+          '<b>Free Ship</b>: phí giao hàng luôn miễn phí cho mọi đơn, không cần làm gì thêm.',
           '<b>Cách thanh toán</b>: Thanh toán khi nhận hàng, hoặc Thẻ Visa / Mastercard. Với thẻ, số thẻ luôn bị che; bấm <b>Thay đổi</b> để xem đầy đủ và nhập số mới (số tự chia nhóm 4 chữ số), rồi bấm <b>Lưu</b> hoặc <b>Hủy</b>.',
           '<b>Lưu đơn nháp</b>: chưa muốn đặt ngay thì bấm Lưu đơn nháp, đơn nằm trong tab Đơn nháp.'
         ]) + dNote('Thanh toán chỉ là mô phỏng. Vui lòng không nhập số thẻ thật.') },
@@ -4258,25 +3702,18 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           'Thanh đỏ <b>Xem đơn hàng</b> dính ở cuối màn hình Trang chủ cho biết số đơn bạn đã đặt. Bấm vào để mở trang Đơn hàng có 4 tab: Đang đến, Deal đã mua, Lịch sử và Đơn nháp. Khi giỏ có món, thanh này đổi thành <b>Xem giỏ hàng</b>; bạn vẫn vào Đơn hàng được từ <b>Mục lục</b>.',
           'Ở trang theo dõi, bấm <b>Sao chép đơn hàng</b> để lấy toàn bộ thông tin đơn. Khi đơn giao thành công còn có nút Chia sẻ đơn hàng kèm hình ảnh.'
         ]) },
-        { id: 'banner', h: 'Banner, Voucher và Free Ship', b: dUl([
-          'Banner đầu Trang chủ tự chuyển. Vuốt, kéo chuột, bấm mũi tên hoặc bấm chấm tròn để đổi banner. Đưa chuột vào banner hoặc bấm nút tạm dừng để dừng lại.',
-          '<b>Giảm 15% Mọi Món</b>: bấm Sao chép mã.',
-          '<b>Voucher Thưởng Xu</b>: bấm Săn voucher ngay. Mỗi ngày có voucher mới, nhận miễn phí để cộng xu và XP (mỗi voucher nhận một lần mỗi ngày).',
-          '<b>Free Ship Toàn Quốc</b>: chỉ để thông báo, không cần bấm.'
-        ]) },
         { id: 'game', h: 'Cấp độ, XP, Xu, chuỗi ngày và Shipper', b: dUl([
           'Bấm vào thanh cấp độ ở Trang chủ để mở <b>Hồ sơ</b>: cấp độ, XP, xu, Nhiệm vụ hôm nay, Thành tích và Lịch sử lên cấp.',
           'XP giúp bạn lên cấp, mỗi lần lên cấp được thêm xu. Xu là điểm thưởng để sưu tầm, không đổi được ra tiền hay hàng thật.',
-          'Kiếm XP và xu bằng cách: mở trang mỗi ngày, hoàn thành Nhiệm vụ hôm nay (bấm Nhận thưởng), đặt đơn, nhận đơn giao thành công, nhận voucher và đạt thành tích.',
+          'Kiếm XP và xu bằng cách: mở trang mỗi ngày, hoàn thành Nhiệm vụ hôm nay (bấm Nhận thưởng), đặt đơn, nhận đơn giao thành công và đạt thành tích.',
           '<b>Chuỗi ngày</b>: chuỗi đăng nhập (mỗi ngày mở trang) và chuỗi đặt đơn (mỗi ngày có ít nhất 1 đơn giao thành công). Đạt mốc chuỗi sẽ được thưởng.',
           '<b>Shipper</b>: mỗi đơn giao thành công mở khóa 1 Shipper emoji mới, ngẫu nhiên và không trùng. Xem bộ sưu tập trong Hồ sơ.'
         ]) },
         { id: 'dots', h: 'Chấm đỏ thông báo', b: dP('Chấm đỏ nhắc bạn có việc cần xem hoặc nhận. Xem hoặc nhận xong, chấm tự tắt.') + dUl([
           '<b>Xem đơn hàng</b> (thanh đỏ ở Trang chủ, hoặc mục Đơn hàng trong Mục lục): có đơn đang đến hoặc vừa giao xong mà bạn chưa xem. Mở đơn để xem, hoặc mở tab Deal đã mua / Lịch sử để tắt chấm.',
           '<b>Thẻ người chơi</b> (Trang chủ): có nhiệm vụ mới hôm nay hoặc nhiệm vụ đã xong đang chờ Nhận thưởng. Mở Hồ sơ để xem, bấm Nhận thưởng cho từng nhiệm vụ.',
-          '<b>Voucher</b>: banner Voucher Thưởng Xu còn voucher hôm nay chưa nhận. Nhận hết là chấm tắt, hôm sau chấm quay lại.',
           '<b>Shipper</b>: bạn vừa mở khóa Shipper mới. Mở Bộ sưu tập Shipper để tắt chấm; Shipper mới được đánh dấu trong lưới.',
-          '<b>Chuỗi đặt đơn</b>: chuỗi đang chạy nhưng hôm nay chưa có đơn giao thành công. Đặt một đơn để giữ chuỗi, chấm tắt khi đơn giao xong.',
+          '<b>Chuỗi đặt đơn</b> (trong Hồ sơ): chuỗi đang chạy nhưng hôm nay chưa có đơn giao thành công. Đặt một đơn để giữ chuỗi, chấm tắt khi đơn giao xong.',
           'Khi đã cài đặt ứng dụng, một số thiết bị còn hiện số trên biểu tượng ứng dụng (tùy hệ điều hành và trình duyệt).'
         ]) },
         { id: 'custom', h: 'Mục lục và Cài đặt', b: dUl([
@@ -4296,7 +3733,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           '<dl class="doc-faq">' +
           '<dt>Tôi có nhận được món ăn thật không?</dt><dd>Không. Đây là website giả lập, không có đơn hàng, thanh toán hay giao hàng thật.</dd>' +
           '<dt>Vì sao tiến độ của tôi mất?</dt><dd>Dữ liệu chỉ lưu trong trình duyệt trên thiết bị của bạn. Xóa dữ liệu trang, đổi thiết bị hoặc dùng cửa sổ riêng tư sẽ làm mất dữ liệu.</dd>' +
-          '<dt>Mã giảm giá không áp dụng được?</dt><dd>Giỏ hàng cần có món. Mã không phân biệt chữ hoa, chữ thường; mỗi đơn dùng một mã.</dd>' +
           '<dt>Vì sao ảnh món là hình vẽ?</dt><dd>Khi không có mạng hoặc ảnh chưa tải được, trang dùng ảnh minh họa vẽ sẵn.</dd></dl>' }
       ]
     },
@@ -4313,10 +3749,10 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         { id: 'local', h: 'Dữ liệu lưu trên thiết bị của bạn', b:
           dTbl(['Dữ liệu', 'Dùng để'], [
             ['Cài đặt', 'Nhớ giao diện, phông chữ, cỡ chữ và âm lượng.'],
-            ['Giỏ hàng và thanh toán', 'Nhớ món trong giỏ, cách thanh toán đã chọn và mã giảm giá đã áp dụng.'],
-            ['Món yêu thích', 'Nhớ những món bạn đã bấm nút trái tim.'],
+            ['Giỏ hàng và thanh toán', 'Nhớ món trong giỏ và cách thanh toán đã chọn.'],
+            ['Món đã lưu (Yêu thích)', 'Nhớ những món bạn đã bấm trái tim, hiện trong mục Đã lưu.'],
             ['Đơn hàng', 'Hiển thị đơn đang đến, Deal đã mua, Lịch sử, Đơn nháp và món xem gần đây.'],
-            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, xu, chuỗi ngày, Shipper, nhiệm vụ, voucher đã nhận và những mục bạn đã xem (để tắt chấm đỏ).'],
+            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, xu, chuỗi ngày, Shipper, nhiệm vụ và những mục bạn đã xem (để tắt chấm đỏ).'],
             ['Mã trình duyệt ngẫu nhiên', 'Để đếm lượt truy cập một lần cho mỗi trình duyệt. Mã này không gắn với tên hay tài khoản.'],
             ['Ảnh món và tệp của trang', 'Lưu để xem được khi không có mạng và mở trang nhanh hơn.']
           ]) + dP('Các dữ liệu này nằm trong bộ nhớ của trình duyệt (localStorage, IndexedDB và Cache Storage) ngay trên máy bạn, không gửi lên máy chủ.') },
@@ -4349,9 +3785,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       lead: 'Khi dùng Ăn Uống Thỏa Thích, bạn đồng ý với các điều khoản dưới đây. Nếu không đồng ý, vui lòng ngừng sử dụng trang.',
       s: [
         { id: 'nature', h: 'Đây là website giả lập', b: dP('Ăn Uống Thỏa Thích là sản phẩm mô phỏng để giải trí và trình diễn. Không có món ăn thật được bán, không có shipper thật, không có giao hàng thật và không có giao dịch tiền thật. Mọi đơn hàng, thời gian giao, bản đồ và số tiền chỉ tồn tại trong trang.') },
-        { id: 'reward', h: 'Mã giảm giá, voucher, xu và XP', b: dUl([
-          'Mã giảm giá, voucher, xu, XP, cấp độ, chuỗi ngày và Shipper chỉ là yếu tố trò chơi. Chúng không có giá trị quy đổi ra tiền, hàng hóa hay dịch vụ.',
-          'Mã <b>AUT15</b> giảm 15% tổng tiền món, tối đa ₫15.000 mỗi đơn, mỗi đơn dùng một mã. Mã chỉ có tác dụng trong trang này.',
+        { id: 'reward', h: 'Xu, XP và Free Ship', b: dUl([
+          'Xu, XP, cấp độ, chuỗi ngày và Shipper chỉ là yếu tố trò chơi. Chúng không có giá trị quy đổi ra tiền, hàng hóa hay dịch vụ.',
           '“Free Ship toàn quốc” là mô phỏng: phí giao hàng được hiển thị là Miễn phí cho mọi đơn.',
           'Chủ trang có thể thay đổi hoặc gỡ các ưu đãi này bất cứ lúc nào.'
         ]) },
@@ -4423,7 +3858,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   function render() {
-    stopTrack(); bnDestroy();
+    stopTrack();
     var r = parseRoute(), html = '';
     if (r.name !== 'shippers') ui.shNew = null;
     else if (!ui.shNew) { ui.shNew = {}; Object.keys(S.game.owned).forEach(function (k) { if (!S.seen.sh[k]) ui.shNew[k] = 1; }); }   /* nhớ Shipper mới để đánh dấu trong lưới */
@@ -4452,7 +3887,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     document.body.classList.toggle('has-dock', !!$('#dock'));
     watchDock();
     syncBadges(false);
-    if (r.name === 'home') { renderVisit(); bnInit(); cbInit(); }
+    if (r.name === 'home') { renderVisit(); cbInit(); }
     if (r.name === 'orders') ui.ordSig = ordersSig();
     if (r.name === 'track') startTrack(findOrder(r.arg));
     otpUpdate();
@@ -4487,19 +3922,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
      ========================================================================== */
   var ACT = {
     go: function (el) { go(el.dataset.go); },
-    'bn-prev': function () { bnStep(-1, true); },
-    'bn-next': function () { bnStep(1, true); },
-    'bn-dot': function (el) { if (bn) bnGoto(clamp(parseInt(el.dataset.i, 10) || 0, 0, bn.n - 1) + 1, true); },
-    'bn-toggle': function () { bnToggle(); },
-    vouchers: function () { openVouchers(); },
-    'bn-copy': function (el) {
-      var code = el.dataset.code || COUPON_CODE, t = $('.bn-code-t', el), old = t ? t.textContent : '';
-      copyText(code).then(function () {
-        sfx('ok'); toast('Đã sao chép mã ' + code + '. Dán ở bước Thanh toán nhé!');
-        if (t) { t.textContent = 'Đã sao chép'; el.classList.add('done'); setTimeout(function () { if (t.isConnected) { t.textContent = old; el.classList.remove('done'); } }, 1800); }
-      }).catch(function () { toast('Không sao chép được. Mã của bạn: ' + code, 'warn'); });
-    },
-    'vch-get': function (el) { claimVoucher(el.dataset.id); },
     back: function () { goBack(); },
     reload: function () { location.reload(); },
     open: function (el) { go('#/dish/' + encodeURIComponent(el.dataset.id)); },
@@ -4651,11 +4073,14 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       if (on) S.fav[id] = 1; else delete S.fav[id];
       save();
       $$('.fav[data-id="' + id + '"]').forEach(function (b) {
-        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Đã lưu' : 'Yêu thích';
+        var h = $('.hrt', b); if (h) h.textContent = on ? HEART_ON : HEART_OFF;
+        var l = $('.fl', b); if (l) l.textContent = on ? 'Đã lưu' : 'Yêu thích';
         if (on && !reduceMotion) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
       });
+      syncSaved(on, id);
       if (on) sfx('ok');
-      toast(on ? 'Đã thêm “' + d.name + '” vào Yêu thích' : 'Đã bỏ “' + d.name + '” khỏi Yêu thích');
+      toast(on ? 'Đã lưu “' + d.name + '” vào mục Đã lưu' : 'Đã bỏ “' + d.name + '” khỏi mục Đã lưu');
     },
     add: function () {
       var det = ui.detail, d = DISH_BY_ID[det.id];
@@ -4707,11 +4132,9 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       var code = newOrderCode();
       while (findOrder(code)) code = newOrderCode();
       var o = {
-        id: code, createdAt: Date.now(), total: randInt(120, 240) * 1000, pay: S.pay, sum: sumLines(co.items) - couponDisc(sumLines(co.items), couponOf(co.coupon)), notified: false, sh: S.game.shipper,
+        id: code, createdAt: Date.now(), total: randInt(120, 240) * 1000, pay: S.pay, sum: sumLines(co.items), notified: false, sh: S.game.shipper,
         items: co.items.map(function (it) { return { id: it.id, name: DISH_BY_ID[it.id].name, spices: it.spices.slice(), sides: it.sides.slice(), size: it.size || '', qty: it.qty, unit: unitPrice(it) }; })
       };
-      var cpn = couponOf(co.coupon), cd = couponDisc(sumLines(co.items), cpn);
-      if (cd > 0) { o.code = cpn; o.disc = cd; }
       S.orders.unshift(o);
       if (co.from === 'cart') { var keys = co.items.map(function (i) { return i.key; }); S.cart = S.cart.filter(function (l) { return keys.indexOf(l.key) < 0; }); }
       if (co.from === 'draft' && co.draftId) S.drafts = S.drafts.filter(function (d) { return d.id !== co.draftId; });
@@ -4719,17 +4142,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       taskEvent('place');
       toast('Đặt hàng thành công! Mã đơn ' + o.id);
       replaceTo('#/track/' + encodeURIComponent(o.id));
-    },
-    'cpn-apply': function () {
-      var inp = $('#cpn-in'), v = inp ? inp.value : '', msg = $('#cpn-msg'), cp = couponOf(v);
-      if (!S.checkout) return;
-      if (!v.trim()) { if (msg) { msg.textContent = 'Hãy dán hoặc nhập mã giảm giá trước.'; msg.className = 'cpn-msg bad'; } if (inp) inp.focus(); return; }
-      if (!cp) { sfx('minus'); if (msg) { msg.textContent = 'Mã "' + v.trim() + '" không đúng hoặc đã hết hạn.'; msg.className = 'cpn-msg bad'; } if (inp) inp.focus(); return; }
-      S.checkout.coupon = cp; saveNow(); sfx('ok'); toast('Đã áp dụng mã ' + cp); rerender();
-    },
-    'cpn-off': function () {
-      if (!S.checkout) return;
-      S.checkout.coupon = ''; saveNow(); toast('Đã gỡ mã giảm giá'); rerender();
     },
     'draft-save': function () {
       var co = S.checkout; if (!co) return;
@@ -4868,7 +4280,6 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         else if (e.key === 'End') to = chips.length - 1;
         if (to >= 0) { e.preventDefault(); chips[to].focus(); }
       }
-      if (e.target && e.target.id === 'cpn-in' && e.key === 'Enter') { e.preventDefault(); ACT['cpn-apply'](e.target); }
       if (e.target && e.target.id === 'vc-in') {
         if (e.key === 'Enter') { e.preventDefault(); ACT['card-save'](e.target); }
         else if (e.key === 'Escape') { e.preventDefault(); ACT['card-cancel'](e.target); }
