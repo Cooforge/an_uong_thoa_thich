@@ -1,5 +1,5 @@
 /* ============================================================================
-   🍔 Ăn Uống Thỏa Thích | Dopamine Sites  —  script.js
+   Ăn Uống Thỏa Thích | Dopamine Sites  —  script.js
    ----------------------------------------------------------------------------
    ► BƯỚC DUY NHẤT BẠN CẦN LÀM: dán đường link Google Apps Script vào dòng dưới.
      (Lấy ở Apps Script → Triển khai → URL ứng dụng web, kết thúc bằng /exec)
@@ -1448,7 +1448,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   function orderText(o) {
     var now = Date.now();
     var done = isDone(o, now);
-    var lines = ['🍔 ĂN UỐNG THỎA THÍCH — ĐƠN HÀNG', '',
+    var lines = ['ĂN UỐNG THỎA THÍCH — ĐƠN HÀNG', '',
       'Mã đơn hàng: ' + o.id,
       'Thời gian đặt: ' + whenText(o.createdAt),
       'Địa chỉ giao hàng: Nhà mình',
@@ -1995,7 +1995,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<header class="hero">' +
       '<div class="stickers" aria-hidden="true"><span class="stk s1">🍔</span><span class="stk s2">🍜</span><span class="stk s3">🍚</span><span class="stk s4">🌶️</span></div>' +
       '<div class="hero-text">' +
-      '<h1 class="hero-title"><span class="t1">Ăn Uống Thỏa Thích</span> <span class="t2"><span class="sep">|</span><span>Dopamine Sites</span></span></h1>' +
+      '<h1 class="hero-title"><span class="t1">Ăn Uống Thỏa Thích</span> <span class="t2"><span class="sep">|</span> <span>Dopamine Sites</span></span></h1>' +
       '<p class="lead"><b>Ăn Uống Thỏa Thích</b> là một website đặt đồ ăn giả lập (<i>Fake Food Ordering Website</i>), được xây dựng theo phong cách <b>Dopamine Sites</b> – nơi hội tụ của màu sắc rực rỡ, giao diện sáng tạo, hiệu ứng bắt mắt và trải nghiệm tương tác đầy thú vị.</p>' +
       '<p class="lead">Website tái hiện một nền tảng đặt món ăn trực tuyến với thế giới ẩm thực phong phú. Người dùng có thể tự do khám phá thực đơn, lựa chọn món yêu thích, thêm vào giỏ hàng, đặt món và trải nghiệm quy trình thanh toán mô phỏng.</p>' +
       '<div class="visit" id="visit">' + ic('eye') + '<span>Lượt truy cập:</span><span class="num" id="visit-num">' + visitText() + '</span></div>' +
@@ -2621,7 +2621,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#ffe047'; ctx.fillRect(0, 0, W, 14);
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#fff'; ctx.font = '900 56px ' + ff; ctx.fillText('🍔 Ăn Uống Thỏa Thích', W / 2, 92);
+    ctx.fillStyle = '#fff'; ctx.font = '900 56px ' + ff; ctx.fillText('Ăn Uống Thỏa Thích', W / 2, 92);
     ctx.font = '700 28px ' + ff; ctx.fillStyle = '#ffe047'; ctx.fillText('Dopamine Sites', W / 2, 136);
 
     var cx = 44, cy = 170, cw = W - 88, ch = H - cy - 96;
@@ -2687,7 +2687,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     });
   }
   function shareOrder(o) {
-    var text = orderText(o), title = '🍔 Đơn hàng ' + o.id + ' — Ăn Uống Thỏa Thích';
+    var text = orderText(o), title = 'Đơn hàng ' + o.id + ' — Ăn Uống Thỏa Thích';
     toast('Đang chuẩn bị hình ảnh để chia sẻ…');
     return makeShareImage(o).catch(function () { return null; }).then(function (blob) {
       var file = null;
@@ -4218,7 +4218,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       if (col) col.classList.toggle('open', ui.qrOpen);
     },
     'share-site': function () {
-      var data = { title: '🍔 Ăn Uống Thỏa Thích | Dopamine Sites', text: 'Cùng đặt món ăn giả lập vui nhộn nè!', url: siteUrl() };
+      var data = { title: 'Ăn Uống Thỏa Thích | Dopamine Sites', text: 'Cùng đặt món ăn giả lập vui nhộn nè!', url: siteUrl() };
       if (navigator.share) navigator.share(data).then(function () { taskEvent('share'); }).catch(function (e) { if (!e || e.name !== 'AbortError') copyLink(); });
       else copyLink();
     },
