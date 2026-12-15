@@ -705,6 +705,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     ACHS.forEach(function (a) { ACH_BY[a.id] = a; });
   })();
 
+  var GM_TIME = 30, GM_DAY_XP = 24, GM_XP_MAX = 8;   // Bắt món: giây mỗi ván · XP tối đa mỗi ngày · XP tối đa mỗi ván
   function defaultStreak() { return { days: {}, best: 0, claimed: {} }; }
   function defaultGame() {
     return {
@@ -718,6 +719,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       tasksDone: 0,
       login: defaultStreak(),
       tasks: { date: '', list: [] },
+      play: { d: '', xp: 0, best: 0 },   // trò chơi Bắt món: ngày, XP đã nhận hôm nay, kỷ lục
       ach: {}                // {id: thời điểm đạt}
     };
   }
@@ -769,6 +771,11 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         var t = TASK_BY[it.id];
         return { id: it.id, p: clamp(Math.floor(numOr(it.p, 0)), 0, t.goal), k: (Array.isArray(it.k) ? it.k : []).filter(function (x) { return typeof x === 'string'; }).slice(0, 12), c: it.c ? 1 : 0 };
       });
+    }
+    if (isObj(r.play)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(r.play.d || '')) g.play.d = r.play.d;
+      g.play.xp = clamp(Math.floor(numOr(r.play.xp, 0)), 0, GM_DAY_XP);
+      g.play.best = clamp(Math.floor(numOr(r.play.best, 0)), 0, 9999);
     }
     if (isObj(r.ach)) Object.keys(r.ach).forEach(function (id) { if (ACH_BY[id] && typeof r.ach[id] === 'number') g.ach[id] = r.ach[id]; });
     return g;
@@ -943,7 +950,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   // Ảnh món ăn: nhấn giữ / chuột phải / kéo thả không mở được menu "Tải ảnh xuống", "Lưu ảnh", "Chia sẻ ảnh".
   document.addEventListener('contextmenu', function (e) {
     var t = e.target;
-    if (t && t.closest && t.closest('img, .thumb, .pic, .qa-pic')) e.preventDefault();
+    if (t && t.closest && t.closest('img, .thumb, .pic, .qa-pic, .gm-stage')) e.preventDefault();
   }, true);
   document.addEventListener('dragstart', function (e) {
     var t = e.target;
@@ -2513,7 +2520,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       '<div class="total-line"><span>Thanh toán: <b>' + esc(payOf(o.pay).name) + '</b></span></div>' +
       '<div class="total-line"><span>Phí giao hàng: <b>Miễn phí</b> <small class="fs-tag">Free Ship toàn quốc</small></span></div>' +
       '<div class="grand" style="margin-top:.6rem"><span>Tổng cộng</span><span class="v">' + money(o.sum) + '</span></div></div>' +
-      '<div class="actions"><button type="button" class="btn btn-violet" id="t-share" data-act="o-share" data-id="' + esc(o.id) + '"' + (done ? '' : ' hidden') + '>' + ic('share') + '<span>Chia sẻ</span></button>' +
+      '<div class="actions"><button type="button" class="btn btn-pink" id="t-game" data-act="go" data-go="#/game"' + (done ? ' hidden' : '') + '>' + ic('play') + '<span>Chơi game trong lúc chờ</span></button>' +
+      '<button type="button" class="btn btn-violet" id="t-share" data-act="o-share" data-id="' + esc(o.id) + '"' + (done ? '' : ' hidden') + '>' + ic('share') + '<span>Chia sẻ</span></button>' +
       '<button type="button" class="btn btn-yellow" data-act="o-copy" data-id="' + esc(o.id) + '">' + ic('copy') + '<span>Sao chép đơn hàng</span></button>' +
       '<button type="button" class="btn" data-act="o-rebuy" data-id="' + esc(o.id) + '">' + ic('refresh') + '<span>Mua lại</span></button></div></div></div></section>';
   }
@@ -2551,6 +2559,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
       var ban = $('#t-ban'); if (ban) ban.textContent = BAN[st];
       var suc = $('#t-success'); if (suc) suc.hidden = st !== 4;
       var sh = $('#t-share'); if (sh) sh.hidden = st !== 4;
+      var gb = $('#t-game'); if (gb) gb.hidden = st === 4;
       placeVehicle();
     }
   }
@@ -3406,7 +3415,8 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     return '<button type="button" class="icon-btn x" data-act="close" aria-label="Đóng mục lục">' + ic('x') + '</button>' +
       '<h2 class="mn-title"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Mục lục</h2>' +
       '<ul class="mn-list mn-top">' + mnGo('#/', 'home', 'Trang chủ', '') +
-        mnGo('#/orders', '📜', 'Đơn hàng', (S.orders.length ? S.orders.length + ' đơn' : '') + dotHtml('orders', 'rd-i')) + '</ul>' +
+        mnGo('#/orders', '📜', 'Đơn hàng', (S.orders.length ? S.orders.length + ' đơn' : '') + dotHtml('orders', 'rd-i')) +
+        mnGo('#/game', '🎮', 'Trò chơi', '') + '</ul>' +
       installCard() +
       mnGroup('Tùy chỉnh', [
         mnAct('menu-panel', ' data-p="settings"', 'gear', 'Cài đặt', ''),
@@ -3647,7 +3657,13 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
           'Sau khi đặt, trang <b>Theo dõi đơn hàng</b> hiện bản đồ, shipper và đồng hồ đếm ngược.',
           'Khi có đơn đang giao, một thanh nổi ở cuối màn hình báo thời gian còn lại. Bấm vào thanh để mở lại trang theo dõi, bấm × để ẩn.',
           'Thanh đỏ <b>Xem đơn hàng</b> dính ở cuối màn hình Trang chủ cho biết số đơn bạn đã đặt. Bấm vào để mở trang Đơn hàng có 4 tab: Đang đến, Deal đã mua, Lịch sử và Đơn nháp. Khi giỏ có món, thanh này đổi thành <b>Xem giỏ hàng</b>; bạn vẫn vào Đơn hàng được từ <b>Mục lục</b>.',
-          'Ở trang theo dõi, bấm <b>Sao chép đơn hàng</b> để lấy toàn bộ thông tin đơn. Khi đơn giao thành công còn có nút Chia sẻ đơn hàng kèm hình ảnh.'
+          'Ở trang theo dõi, bấm <b>Sao chép đơn hàng</b> để lấy toàn bộ thông tin đơn. Khi đơn giao thành công còn có nút Chia sẻ đơn hàng kèm hình ảnh.',
+          'Trong lúc chờ, bấm <b>Chơi game trong lúc chờ</b> để chơi Bắt món (xem mục Trò chơi Bắt món bên dưới).'
+        ]) },
+        { id: 'play', h: 'Trò chơi Bắt món', b: dUl([
+          'Mở từ <b>Mục lục</b> (mục Trò chơi) hoặc từ trang theo dõi đơn hàng khi đơn đang giao.',
+          'Bấm <b>Bắt đầu</b>, rồi kéo ngang trên khung chơi (hoặc dùng phím ← →) để Shipper của bạn hứng món ăn rơi xuống. Mỗi món được 1 điểm, món đặc biệt 🍱 được 5 điểm, chạm ớt 🌶️ bị trừ 2 điểm.',
+          'Mỗi ván dài 30 giây. Điểm càng cao càng được nhiều XP: tối đa ' + GM_XP_MAX + ' XP mỗi ván và ' + GM_DAY_XP + ' XP mỗi ngày. Kỷ lục của bạn được lưu trên máy.'
         ]) },
         { id: 'game', h: 'Cấp độ, XP, chuỗi đăng nhập và Shipper', b: dUl([
           'Bấm vào thanh cấp độ ở Trang chủ để mở <b>Hồ sơ</b>: cấp độ, XP, Nhiệm vụ hôm nay, Thành tích và Lịch sử lên cấp.',
@@ -3698,7 +3714,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
             ['Giỏ hàng và thanh toán', 'Nhớ món trong giỏ và cách thanh toán đã chọn.'],
             ['Món đã lưu (Yêu thích)', 'Nhớ những món bạn đã bấm trái tim, hiện trong mục Đã lưu.'],
             ['Đơn hàng', 'Hiển thị đơn đang đến, Deal đã mua, Lịch sử, Đơn nháp và món xem gần đây.'],
-            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, chuỗi đăng nhập, Shipper, nhiệm vụ và những mục bạn đã xem (để tắt chấm đỏ).'],
+            ['Tiến độ trò chơi', 'Nhớ cấp độ, XP, chuỗi đăng nhập, Shipper, nhiệm vụ, kỷ lục trò chơi Bắt món và những mục bạn đã xem (để tắt chấm đỏ).'],
             ['Mã trình duyệt ngẫu nhiên', 'Để đếm lượt truy cập một lần cho mỗi trình duyệt. Mã này không gắn với tên hay tài khoản.'],
             ['Ảnh món và tệp của trang', 'Lưu để xem được khi không có mạng và mở trang nhanh hơn.']
           ]) + dP('Các dữ liệu này nằm trong bộ nhớ của trình duyệt (localStorage, IndexedDB và Cache Storage) ngay trên máy bạn, không gửi lên máy chủ.') },
@@ -3765,6 +3781,247 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   /* ==========================================================================
+     16g. TRÒ CHƠI "BẮT MÓN": kéo Shipper hứng món ăn rơi trong 30 giây, tránh ớt
+          Điểm cao nhận XP (tối đa GM_DAY_XP mỗi ngày). Kỷ lục + XP trong ngày lưu ở S.game.play.
+     ========================================================================== */
+  var GM_GOOD = ['🍜', '🥖', '🍚', '🍲', '🥟', '🍤'], GM_GOLD = '🍱', GM_BAD = '🌶️';
+  var GM_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';
+  var gm = { raf: 0, cv: null, cx: null, st: null, eS: null, eT: null, w: 0, h: 0, dpr: 1, state: 'idle', left: GM_TIME, cd: 0, cdShown: 0,
+    score: 0, hs: -1, ht: -1, items: [], fx: [], px: .5, tx: .5, spawn: 0, goldAt: -9, last: 0, t: 0, keys: { l: 0, r: 0 }, drag: -1, lx: 0,
+    flash: 0, shake: 0, em: '', ro: null, hp: null };
+
+  function viewGame() {
+    var p = S.game.play, sh = curShipper();
+    return '<section class="page gm-page">' + pghead('Bắt món', '', true) + '<div class="gm">' +
+      '<div class="gm-hud"><div class="gm-st"><small>Điểm</small><b id="gm-score">0</b></div>' +
+      '<div class="gm-st"><small>Thời gian</small><b id="gm-time">' + GM_TIME + '</b></div>' +
+      '<div class="gm-st"><small>Kỷ lục</small><b id="gm-best">' + p.best + '</b></div></div>' +
+      '<div class="gm-stage" id="gm-stage" data-state="ready" data-score="0">' +
+      '<canvas id="gm-cv" role="img" aria-label="Khung chơi Bắt món. Kéo ngang hoặc dùng phím mũi tên trái, phải để di chuyển Shipper."></canvas>' +
+      '<div class="gm-ov" id="gm-ov">' + gmReadyHtml(sh) + '</div></div></div></section>';
+  }
+  function gmReadyHtml(sh) {
+    return '<div class="gm-card"><span class="gm-em" aria-hidden="true">' + sh.e + '</span><h2>Bắt món</h2>' +
+      '<p>Kéo ngang để hứng món ăn rơi xuống. Tránh ớt ' + GM_BAD + '!</p>' +
+      '<button type="button" class="btn btn-pink btn-big" data-act="gm-start">' + ic('play') + '<span>Bắt đầu</span></button>' +
+      '<small>Điểm cao nhận XP, tối đa ' + GM_DAY_XP + ' XP mỗi ngày.</small></div>';
+  }
+  function gmOverHtml(res) {
+    return '<div class="gm-card" role="status"><small>Hết giờ</small><b class="gm-big">' + res.score + '</b><span class="gm-unit">điểm</span>' +
+      (res.rec ? '<span class="gm-rec">Kỷ lục mới!</span>' : '') +
+      (res.xp > 0 ? rwHtml(res.xp) : (res.capped ? '<small>Hôm nay đã đủ XP từ trò chơi</small>' : '')) +
+      '<button type="button" class="btn btn-pink btn-big" data-act="gm-start">' + ic('refresh') + '<span>Chơi lại</span></button></div>';
+  }
+
+  function startGame() {
+    stopGame();
+    var st = $('#gm-stage'), cv = $('#gm-cv');
+    if (!st || !cv || !cv.getContext) return;
+    gm.st = st; gm.cv = cv; gm.cx = cv.getContext('2d'); gm.eS = $('#gm-score'); gm.eT = $('#gm-time');
+    gm.state = 'ready'; gm.items = []; gm.fx = []; gm.score = 0; gm.hs = gm.ht = -1; gm.left = GM_TIME; gm.px = gm.tx = .5;
+    gm.keys.l = gm.keys.r = 0; gm.last = 0; gm.t = 0; gm.flash = gm.shake = 0; gm.drag = -1; gm.em = curShipper().e;
+    gmFit();
+    cv.addEventListener('pointerdown', gmPtr);
+    cv.addEventListener('pointermove', gmPtr);
+    cv.addEventListener('pointerup', gmPtrEnd);
+    cv.addEventListener('pointercancel', gmPtrEnd);
+    document.addEventListener('keydown', gmKey);
+    document.addEventListener('keyup', gmKey);
+    window.addEventListener('blur', gmBlur);
+    if (window.ResizeObserver) { gm.ro = new ResizeObserver(gmFit); gm.ro.observe(st); }
+    else window.addEventListener('resize', gmFit);
+    gm.raf = requestAnimationFrame(gmLoop);
+  }
+  function stopGame() {
+    if (gm.raf) cancelAnimationFrame(gm.raf);
+    gm.raf = 0;
+    if (gm.cv) {
+      gm.cv.removeEventListener('pointerdown', gmPtr); gm.cv.removeEventListener('pointermove', gmPtr);
+      gm.cv.removeEventListener('pointerup', gmPtrEnd); gm.cv.removeEventListener('pointercancel', gmPtrEnd);
+    }
+    document.removeEventListener('keydown', gmKey); document.removeEventListener('keyup', gmKey);
+    window.removeEventListener('blur', gmBlur); window.removeEventListener('resize', gmFit);
+    if (gm.ro) { gm.ro.disconnect(); gm.ro = null; }
+    gm.cv = gm.cx = gm.st = gm.eS = gm.eT = null; gm.state = 'idle';
+    gm.keys.l = gm.keys.r = 0;
+  }
+  function gmFit() {
+    if (!gm.cv || !gm.st) return;
+    var r = gm.st.getBoundingClientRect();
+    if (!(r.width > 20 && r.height > 20)) return;
+    var d = Math.min(2, window.devicePixelRatio || 1);
+    gm.w = r.width; gm.h = r.height; gm.dpr = d;
+    gm.cv.width = Math.round(r.width * d); gm.cv.height = Math.round(r.height * d);
+    gm.cx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  /* cỡ món và cỡ Shipper theo khung chơi, nên mọi màn hình đều chơi như nhau */
+  function gmSz() {
+    var u = Math.min(gm.w, gm.h * .8);
+    return { it: clamp(u * .115, 30, 58), pl: clamp(u * .17, 44, 84) };
+  }
+  function gmCatchY(sz) { return gm.h - sz.pl * 1.25; }
+
+  function gmPtr(e) {
+    if (!gm.cv) return;
+    var r = gm.cv.getBoundingClientRect();
+    if (!(r.width > 0)) return;
+    if (e.type === 'pointerdown') { gm.drag = e.pointerId; gm.lx = e.clientX; try { gm.cv.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } }
+    if (e.pointerType === 'mouse') gm.tx = (e.clientX - r.left) / r.width;                   // chuột: Shipper chạy theo con trỏ
+    else if (gm.drag === e.pointerId) { gm.tx += (e.clientX - gm.lx) / r.width * 1.3; gm.lx = e.clientX; }   // chạm: kéo ở bất kỳ đâu, ngón tay không che Shipper
+    gm.tx = clamp(gm.tx, 0, 1);
+    if (e.cancelable && e.pointerType !== 'mouse') e.preventDefault();
+  }
+  function gmPtrEnd(e) { if (e.pointerId === gm.drag) gm.drag = -1; }
+  function gmKey(e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key, dn = e.type === 'keydown', hit = false;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { gm.keys.l = dn ? 1 : 0; hit = true; }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { gm.keys.r = dn ? 1 : 0; hit = true; }
+    if (hit && dn && (gm.state === 'play' || gm.state === 'count') && !$('.modal-back')) e.preventDefault();
+  }
+  function gmBlur() { gm.keys.l = gm.keys.r = 0; gm.drag = -1; }
+
+  function gmBegin() {
+    if (!gm.cv) return;
+    gm.items = []; gm.fx = []; gm.score = 0; gm.left = GM_TIME; gm.spawn = .45; gm.goldAt = -9; gm.flash = gm.shake = 0;
+    gm.state = 'count'; gm.cd = 3; gm.cdShown = 0; gm.hs = gm.ht = -1;
+    gm.st.dataset.state = 'count';
+    var ov = $('#gm-ov');
+    if (ov) { ov.hidden = true; ov.innerHTML = ''; }
+    gmHud(true);
+  }
+  function gmHud(force) {
+    var left = Math.max(0, Math.ceil(gm.left - 1e-6));
+    if (gm.eS && (force || gm.hs !== gm.score)) { gm.eS.textContent = String(gm.score); gm.hs = gm.score; if (gm.st) gm.st.dataset.score = String(gm.score); }
+    if (gm.eT && (force || gm.ht !== left)) { gm.eT.textContent = String(left); gm.ht = left; }
+  }
+  function gmLoop(now) {
+    gm.raf = requestAnimationFrame(gmLoop);
+    if (!gm.cx) return;
+    var dt = gm.last ? Math.min(.05, Math.max(0, (now - gm.last) / 1000)) : 0;
+    gm.last = now;
+    if ($('.modal-back')) { gmDraw(); return; }       // đang có hộp thoại (Mục lục, chúc mừng…): trò chơi tạm dừng
+    gmStep(dt);
+    gmDraw();
+  }
+  function gmStep(dt) {
+    var sz = gmSz(), half = Math.min(.45, sz.pl / Math.max(1, gm.w)), k = (gm.keys.r - gm.keys.l) * 1.2 * dt;
+    gm.t += dt;
+    if (k) gm.tx += k;
+    gm.tx = clamp(gm.tx, half, 1 - half);
+    gm.px += (gm.tx - gm.px) * (1 - Math.exp(-dt * 24));
+    if (gm.shake > 0) gm.shake = Math.max(0, gm.shake - dt);
+    if (gm.flash > 0) gm.flash = Math.max(0, gm.flash - dt);
+    gm.fx.forEach(function (f) { f.a += dt; });
+    gm.fx = gm.fx.filter(function (f) { return f.a < .7; });
+    if (gm.state === 'count') {
+      gm.cd -= dt * 1.4;
+      var n = Math.max(1, Math.ceil(gm.cd));
+      if (gm.cd <= 0) { gm.state = 'play'; gm.st.dataset.state = 'play'; sfx('add'); }
+      else if (n !== gm.cdShown) { gm.cdShown = n; sfx('tick'); }
+      return;
+    }
+    if (gm.state !== 'play') return;
+    gm.left -= dt;
+    var p = clamp(1 - gm.left / GM_TIME, 0, 1);
+    gm.spawn -= dt;
+    if (gm.spawn <= 0) { gmSpawn(p); gm.spawn = (.80 - .40 * p) * (.75 + Math.random() * .5); }
+    gmMove(dt, sz);
+    gmHud(false);
+    if (gm.left <= 0) gmEnd();
+  }
+  function gmSpawn(p) {
+    var r = Math.random(), t = 'g';
+    if (r < .14 + .12 * p) t = 'c';
+    else if (r > .93 && gm.t - gm.goldAt > 4) { t = 's'; gm.goldAt = gm.t; }
+    gm.items.push({
+      x: .08 + Math.random() * .84, y: -.06, t: t,
+      e: t === 'c' ? GM_BAD : t === 's' ? GM_GOLD : GM_GOOD[Math.floor(Math.random() * GM_GOOD.length)],
+      v: (.30 + .34 * p) * (.85 + Math.random() * .3) * (t === 's' ? 1.15 : 1),
+      a: Math.random() * 6.28, w: (Math.random() < .5 ? -1 : 1) * (.6 + Math.random())
+    });
+  }
+  function gmMove(dt, sz) {
+    var w = gm.w, h = gm.h, ty = gmCatchY(sz), keep = [];
+    gm.items.forEach(function (it) {
+      it.y += it.v * dt; it.a += it.w * dt;
+      var py = it.y * h, r = sz.it * .5;
+      if (py + r * .6 >= ty && py - r < ty + sz.pl * .55 && Math.abs((it.x - gm.px) * w) <= sz.pl + r * .2) { gmHit(it, sz); return; }
+      if (py - r > h) return;      // rơi mất, không bị trừ điểm
+      keep.push(it);
+    });
+    gm.items = keep;
+  }
+  function gmHit(it, sz) {
+    var x = it.x * gm.w, y = gmCatchY(sz), d = 1, col = '#ffffff', txt = '+1';
+    if (it.t === 'c') { d = -2; col = '#ff5a4d'; txt = '−2'; gm.flash = .3; gm.shake = reduceMotion ? 0 : .25; sfx('minus'); }
+    else if (it.t === 's') { d = 5; col = '#ffd23f'; txt = '+5'; sfx('add'); }
+    else sfx('tick');
+    gm.score = Math.max(0, gm.score + d);
+    gm.fx.push({ k: 't', x: x, y: y - sz.pl * .35, s: txt, c: col, a: 0 }, { k: 'r', x: x, y: y, c: col, a: 0 });
+    if (gm.fx.length > 40) gm.fx.splice(0, gm.fx.length - 40);
+    gmHud(false);
+  }
+  function gmEnd() {
+    var g = S.game, p = g.play, today = dkey(Date.now()), score = gm.score, raw = Math.min(GM_XP_MAX, Math.floor(score / 5)), give, rec = false;
+    gm.state = 'over'; gm.left = 0; gm.items = [];
+    gm.st.dataset.state = 'over';
+    if (p.d !== today) { p.d = today; p.xp = 0; }
+    give = Math.max(0, Math.min(raw, GM_DAY_XP - p.xp));
+    p.xp += give;
+    if (score > p.best) { rec = true; p.best = score; }
+    if (give > 0) { addXp(give); afterGain(); } else save();
+    sfx(rec ? 'win' : 'ok');
+    gmHud(true);
+    var be = $('#gm-best'); if (be) be.textContent = String(p.best);
+    var ov = $('#gm-ov');
+    if (ov) {
+      ov.innerHTML = gmOverHtml({ score: score, rec: rec, xp: give, capped: raw > 0 && give === 0 });
+      ov.hidden = false;
+      var b = ov.querySelector('button'); if (b) { try { b.focus({ preventScroll: true }); } catch (x) { /* bỏ qua */ } }
+    }
+  }
+
+  function gmDraw() {
+    var cx = gm.cx, w = gm.w, h = gm.h;
+    if (!cx || !(w > 0)) return;
+    var sz = gmSz(), sx = gm.shake > 0 && !reduceMotion ? (Math.random() - .5) * 7 : 0, px = gm.px * w, ty = h - sz.pl * .42;
+    cx.clearRect(0, 0, w, h);
+    cx.save(); cx.translate(sx, 0);
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    gm.items.forEach(function (it) {
+      var x = it.x * w, y = it.y * h;
+      if (it.t === 's') {
+        var gr = cx.createRadialGradient(x, y, 2, x, y, sz.it * .95);
+        gr.addColorStop(0, 'rgba(255,210,63,.55)'); gr.addColorStop(1, 'rgba(255,210,63,0)');
+        cx.fillStyle = gr; cx.beginPath(); cx.arc(x, y, sz.it * .95, 0, 6.2832); cx.fill();
+      }
+      cx.save(); cx.translate(x, y); cx.rotate(Math.sin(it.a) * .35);
+      cx.font = sz.it + 'px ' + GM_FONT; cx.fillStyle = '#fff'; cx.fillText(it.e, 0, 0);
+      cx.restore();
+    });
+    // khay + Shipper
+    cx.fillStyle = 'rgba(255,255,255,.94)'; rrPath(cx, px - sz.pl, ty, sz.pl * 2, sz.pl * .2, sz.pl * .1); cx.fill();
+    cx.fillStyle = 'rgba(255,255,255,.16)'; rrPath(cx, px - sz.pl * .8, ty + sz.pl * .24, sz.pl * 1.6, sz.pl * .08, sz.pl * .04); cx.fill();
+    cx.font = sz.pl + 'px ' + GM_FONT; cx.fillStyle = '#fff';
+    cx.fillText(gm.em, px, ty - sz.pl * .42 + (gm.state === 'ready' ? Math.sin(gm.t * 3) * 3 : 0));
+    gm.fx.forEach(function (f) {
+      var k = f.a / .7;
+      cx.globalAlpha = 1 - k;
+      if (f.k === 'r') { cx.strokeStyle = f.c; cx.lineWidth = 3; cx.beginPath(); cx.arc(f.x, f.y, sz.it * (.4 + k * .9), 0, 6.2832); cx.stroke(); }
+      else { cx.fillStyle = f.c; cx.font = '800 ' + Math.round(sz.it * .62) + 'px system-ui,sans-serif'; cx.fillText(f.s, f.x, f.y - k * sz.pl * .6); }
+    });
+    cx.globalAlpha = 1;
+    if (gm.state === 'count') {
+      var n = Math.max(1, Math.ceil(gm.cd)), fr = gm.cd - Math.floor(gm.cd), sc = 1 + (1 - fr) * .35;
+      cx.fillStyle = '#fff'; cx.font = '800 ' + Math.round(sz.pl * 1.7 * sc) + 'px system-ui,sans-serif';
+      cx.globalAlpha = .55 + .45 * fr; cx.fillText(String(n), w / 2 - sx, h * .4); cx.globalAlpha = 1;
+    }
+    cx.restore();
+    if (gm.flash > 0 && !reduceMotion) { cx.fillStyle = 'rgba(255,60,45,' + (gm.flash / .3 * .3).toFixed(3) + ')'; cx.fillRect(0, 0, w, h); }
+  }
+
+  /* ==========================================================================
      17. ĐIỀU HƯỚNG
      ========================================================================== */
   var navStack = [], scrollMem = {};
@@ -3804,7 +4061,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   }
 
   function render() {
-    stopTrack();
+    stopTrack(); stopGame();
     var r = parseRoute(), html = '';
     if (r.name !== 'shippers') ui.shNew = null;
     else if (!ui.shNew) { ui.shNew = {}; Object.keys(S.game.owned).forEach(function (k) { if (!S.seen.sh[k]) ui.shNew[k] = 1; }); }   /* nhớ Shipper mới để đánh dấu trong lưới */
@@ -3824,6 +4081,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
         case 'profile': html = viewProfile(); break;
         case 'shippers': html = viewShippers(); break;
         case 'streak': html = viewStreak(); break;
+        case 'game': html = viewGame(); break;
         case 'guide': case 'privacy': case 'terms': html = viewDoc(r.name); break;
         default: html = viewHome();
       }
@@ -3836,6 +4094,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     if (r.name === 'home') { renderVisit(); cbInit(); }
     if (r.name === 'orders') ui.ordSig = ordersSig();
     if (r.name === 'track') startTrack(findOrder(r.arg));
+    if (r.name === 'game') startGame();
     otpUpdate();
     autoSee(); refreshDots();
   }
@@ -3869,6 +4128,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
   var ACT = {
     go: function (el) { go(el.dataset.go); },
     back: function () { goBack(); },
+    'gm-start': function () { gmBegin(); },
     reload: function () { location.reload(); },
 
     panel: function (el) {
