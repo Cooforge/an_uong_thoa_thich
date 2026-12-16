@@ -1476,7 +1476,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     root.setAttribute('data-theme', S.settings.theme);
     var dark = S.settings.theme === 'dark' || (S.settings.theme === 'system' && darkMQ && darkMQ.matches);
     var m = $('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', dark ? '#000000' : '#ffffff');
+    if (m) m.setAttribute('content', dark ? '#000000' : '#f2f2f7');
   }
   function applyFont() {
     root.style.setProperty('--font', S.settings.fontCss);
@@ -3439,6 +3439,24 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     $$('.toolbar .tbtn').forEach(function (b) { b.setAttribute('aria-expanded', String(!!ui.open[b.dataset.p])); });
     $$('.collapse[id^="p-"]').forEach(function (c) { c.classList.toggle('open', !!ui.open[c.id.slice(2)]); });
   }
+  /* Cuộn mượt tới một mục với thời gian cố định (≤ 0,6 giây) — trang dài thì không phải chờ lâu như cuộn mượt mặc định */
+  var glideRaf = 0;
+  function glideToEl(t) {
+    var mt = 0;
+    try { mt = parseFloat(getComputedStyle(t).scrollMarginTop) || 0; } catch (e) { mt = 0; }
+    var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    var from = window.pageYOffset, to = Math.max(0, Math.min(max, from + t.getBoundingClientRect().top - mt));
+    if (glideRaf) { cancelAnimationFrame(glideRaf); glideRaf = 0; }
+    if (reduceMotion || Math.abs(to - from) < 2 || !window.requestAnimationFrame) { window.scrollTo({ top: to, behavior: 'instant' }); return; }
+    var dur = Math.max(280, Math.min(600, 260 + Math.abs(to - from) * .06)), t0 = 0;
+    function step(now) {
+      if (!t0) t0 = now;
+      var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
+      glideRaf = k < 1 ? requestAnimationFrame(step) : 0;
+    }
+    glideRaf = requestAnimationFrame(step);
+  }
   function scrollToToolbar() {
     var t = $('.toolbar');
     if (t) t.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
@@ -4182,7 +4200,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzoPzgSz_TrGoAI
     'open-chrome': function () { var u = chromeIntentUrl(); if (u) location.href = u; },
     'doc-jump': function (el) {
       var t = document.getElementById(el.dataset.t);
-      if (t) t.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      if (t) glideToEl(t);
     },
     'menu-panel': function (el) {
       var id = el.dataset.p;
